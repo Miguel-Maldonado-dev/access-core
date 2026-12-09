@@ -38,6 +38,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
       # Las pruebas (npm test) usan el Supabase local: se corren en la Mac antes de fusionar.
+      # PageProps/LayoutProps son tipos globales que Next genera en .next/types: sin
+      # `next typegen` (o un build previo) tsc no los encuentra.
+      - run: npx next typegen
       - run: npx tsc --noEmit
 
   build:

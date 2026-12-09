@@ -47,7 +47,8 @@ if [ "$estado" != healthy ]; then
 fi
 
 # Conserva solo la imagen actual y la anterior.
-docker images "$IMAGE" --format '{{.Tag}}' | grep -vxE "$TAG|$PREV" | while read -r viejo; do
+# (grep sale con 1 si no hay nada que borrar: con pipefail eso no debe fallar el despliegue.)
+docker images "$IMAGE" --format '{{.Tag}}' | { grep -vxE "$TAG|$PREV" || true; } | while read -r viejo; do
   docker rmi "$IMAGE:$viejo" >/dev/null 2>&1 || true
 done
 echo "Desplegado $TAG"

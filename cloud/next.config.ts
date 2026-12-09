@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Servidor autocontenido (.next/standalone) para la imagen de Docker de la VPS (Dockerfile).
+  // Vercel lo ignora.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

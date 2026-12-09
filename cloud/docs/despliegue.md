@@ -228,3 +228,26 @@ El agente sube y baja cambios en lotes de 500 (`CHANGES_PAGE`). Medición **loca
 | `pull` de 500 cambios (`GET /changes`) | 0.2 s, 0.9 s, 0.7 s |
 
 Son una referencia: en producción habrá latencia de red y `next start` en lugar de `next dev`. **La medición contra el proyecto remoto sigue pendiente**; repítela con un panel real tras el primer despliegue y anótala aquí. Con el intervalo normal (300 s) y los avisos MQTT, una carga masiva (por ejemplo, la importación inicial de cientos de tarjetas) se completa en segundos por lote.
+
+## 7. VPS con Docker (alternativa a Vercel)
+
+La web corre en la VPS de EMQX (`accesscore.cloud`), detrás del Traefik que ya tiene, sin arranque en frío y publicando a EMQX por la red interna de Docker. Supabase sigue en su nube.
+
+**Piezas:**
+- `cloud/Dockerfile`: imagen con `output: "standalone"` (unos 350 MB, unos 70 MB de RAM en reposo). Las `NEXT_PUBLIC_*` se fijan al construir.
+- `.github/workflows/deploy-cloud-vps.yml`: en cada push a `main` que toque `cloud/`, corre lint y tipos, construye la imagen `linux/amd64`, la sube a `ghcr.io/<dueño>/accesscore-cloud:<sha>` y despliega por SSH. También se lanza a mano (Actions → "Desplegar nube en la VPS" → Run workflow). Las pruebas (`npm test`, `test:db`) usan el Supabase local y se corren en la Mac antes de fusionar.
+- `cloud/infra/vps/`: `docker-compose.yml` (contenedor `accesscore-web`, límite de 512 MB, rutas de Traefik para `accesscore.cloud` y la redirección de `www` y de http) y `deploy.sh`.
+
+**En la VPS** (`/opt/accesscore-web`):
+- `.env` (0600, `deploy`): las mismas variables de Vercel, con `APP_URL=https://accesscore.cloud` y `EMQX_API_URL=http://acceso-emqx:18083` (misma red de Docker, sin salir a internet).
+- `.deploy.env`: `IMAGE=ghcr.io/<dueño>/accesscore-cloud` y `TAG=<sha desplegado>`; lo actualiza `deploy.sh`.
+- Usuario `deploy` (grupo `docker`). Su llave en `authorized_keys` lleva `command="/opt/accesscore-web/deploy.sh",no-pty,…`: solo puede desplegar. Recibe el commit como argumento y el `GITHUB_TOKEN` del job por la entrada estándar (lee GHCR y caduca al terminar el job; no se guarda). Si la versión nueva no queda sana en 90 s, regresa a la anterior. Conserva solo la imagen actual y la anterior.
+- Si cambias una variable de `.env`: `cd /opt/accesscore-web && docker compose --env-file .deploy.env up -d`.
+
+**En GitHub** (Settings → Secrets and variables → Actions):
+- variables del repositorio: `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`;
+- entorno `produccion`, secretos: `VPS_HOST`, `VPS_SSH_KEY` (llave privada del usuario `deploy`) y `VPS_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <IP>`).
+
+**Supabase Auth:** agrega `https://accesscore.cloud/**` en Authentication → URL Configuration → Redirect URLs (el enlace de recuperación de contraseña usa `APP_URL`). Cuando la VPS sea la principal, pon también `https://accesscore.cloud` como Site URL.
+
+**Para que la VPS sea la principal** (en lugar de Vercel): en el stack de EMQX, `APP_URL=https://accesscore.cloud` (EMQX llama ahí a `/api/mqtt/auth` y `/api/mqtt/events`); en cada panel, `CLOUD_URL=https://accesscore.cloud` en `/etc/acceso/cloud.env` y `systemctl restart acceso-cloud`; en la app de fraccionamiento, la URL base de la API.

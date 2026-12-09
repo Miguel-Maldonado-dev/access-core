@@ -1,0 +1,36 @@
+# Web de la nube en la VPS, detrás del Traefik que ya existe (red hostedapps_default).
+# Vive en /opt/accesscore-web junto a .env (secretos del servidor) y .deploy.env (IMAGE y TAG,
+# que actualiza deploy.sh). Ver cloud/docs/despliegue.md, "VPS con Docker".
+services:
+  web:
+    image: ${IMAGE:?define IMAGE en .deploy.env}:${TAG:?define TAG en .deploy.env}
+    container_name: accesscore-web
+    restart: unless-stopped
+    env_file: .env
+    mem_limit: 512m
+    networks: [hostedapps_default]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: hostedapps_default
+      traefik.http.routers.ac-web.rule: Host(`accesscore.cloud`)
+      traefik.http.routers.ac-web.entrypoints: websecure
+      traefik.http.routers.ac-web.tls.certresolver: challenger
+      traefik.http.routers.ac-web.service: ac-web
+      traefik.http.services.ac-web.loadbalancer.server.port: "3000"
+      # www y http redirigen a https://accesscore.cloud
+      traefik.http.routers.ac-web-www.rule: Host(`www.accesscore.cloud`)
+      traefik.http.routers.ac-web-www.entrypoints: websecure
+      traefik.http.routers.ac-web-www.tls.certresolver: challenger
+      traefik.http.routers.ac-web-www.middlewares: ac-web-apex
+      traefik.http.routers.ac-web-www.service: ac-web
+      traefik.http.routers.ac-web-http.rule: Host(`accesscore.cloud`) || Host(`www.accesscore.cloud`)
+      traefik.http.routers.ac-web-http.entrypoints: web
+      traefik.http.routers.ac-web-http.middlewares: ac-web-apex
+      traefik.http.routers.ac-web-http.service: ac-web
+      traefik.http.middlewares.ac-web-apex.redirectregex.regex: ^https?://(www\.)?accesscore\.cloud/(.*)
+      traefik.http.middlewares.ac-web-apex.redirectregex.replacement: https://accesscore.cloud/$${2}
+      traefik.http.middlewares.ac-web-apex.redirectregex.permanent: "true"
+
+networks:
+  hostedapps_default:
+    external: true

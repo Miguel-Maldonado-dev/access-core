@@ -17,12 +17,12 @@ def _post(client, holder_id, frm=-3600, until=3600, max_uses=1, label="Visita"):
 def test_create_qr_returns_code_in_range(client, db):
     h = add_holder(db)
     r = client.post("/api/qr-codes", json={"holder_id": h, "label": "Visita",
-                                           "valid_from": "2026-12-01T09:00:00-06:00",
-                                           "valid_until": "2026-12-01T18:00:00-06:00", "max_uses": 1})
+                                           "valid_from": "2030-12-01T09:00:00-06:00",
+                                           "valid_until": "2030-12-01T18:00:00-06:00", "max_uses": 1})
     assert r.status_code == 201
     body = r.json()
     assert 900000000 <= body["code"] <= 999999999
-    assert body["valid_from"] == "2026-12-01T15:00:00Z" and body["valid_until"] == "2026-12-02T00:00:00Z"
+    assert body["valid_from"] == "2030-12-01T15:00:00Z" and body["valid_until"] == "2030-12-02T00:00:00Z"
     assert body["status"] == "pending" and body["uses"] == {} and body["holder_name"] == "Amadeo 1260"
 
 

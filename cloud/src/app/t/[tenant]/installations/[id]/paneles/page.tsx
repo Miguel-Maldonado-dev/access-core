@@ -6,7 +6,7 @@ import { getInstallationForPage } from "@/lib/installations";
 import { listPanelsAs } from "@/lib/panels/list";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { deleteInstallation } from "../../actions";
-import { claimPanel, confirmDeletions, revokePanel } from "./actions";
+import { claimPanel, confirmDeletions, removePanel, revokePanel } from "./actions";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Paneles" };
@@ -48,6 +48,7 @@ export default async function PanelsPage({
         }
         onClaim={claimPanel}
         onRevoke={revokePanel}
+        onRemove={removePanel}
         onConfirmDeletions={confirmDeletions}
       />
       <DeleteInstallationButton

@@ -61,6 +61,7 @@ function montarPaneles(
     canAdmin,
     onClaim: vi.fn(async () => ok({ id: "p-9", panel_code: "PNL-CCCC-DDDD", status: "claimed" as const, installation_id: "inst-1" })),
     onRevoke: vi.fn(async () => ok(undefined)),
+    onRemove: vi.fn(async () => ok(undefined)),
     onConfirmDeletions: vi.fn(async () => ok(undefined)),
   };
   render(<PanelsManager {...props} />);
@@ -103,6 +104,7 @@ describe("PanelsManager (pestaña Paneles)", () => {
       initialNotice: { kind: "error", text: "Ya se resolvió." } as const,
       onClaim: vi.fn(),
       onRevoke: vi.fn(),
+      onRemove: vi.fn(),
       onConfirmDeletions: vi.fn(),
     };
     render(<PanelsManager {...props} />);
@@ -140,6 +142,23 @@ describe("PanelsManager (pestaña Paneles)", () => {
     expect(screen.queryByRole("button", { name: /Revocar/ })).toBeNull();
   });
 
+  it("Quitar solo aparece en los revocados y pide confirmación", async () => {
+    const props = montarPaneles([panel(), panel({ id: "p-2", panel_code: "PNL-CCCC-DDDD", status: "revoked", online: false })]);
+    const botones = screen.getAllByRole("button", { name: /Quitar/ });
+    expect(botones).toHaveLength(1);
+    const spy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(botones[0]);
+    expect(spy).toHaveBeenCalledWith(
+      "¿Quitar el panel PNL-CCCC-DDDD de la instalación? Sus logs se conservan hasta que caduquen. Si el equipo vuelve a conectarse aparecerá como pendiente.",
+    );
+    expect(props.onRemove).not.toHaveBeenCalled();
+
+    spy.mockReturnValue(true);
+    fireEvent.click(botones[0]);
+    await waitFor(() => expect(props.onRemove).toHaveBeenCalledWith("p-2"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/PNL-CCCC-DDDD/));
+  });
+
   it("vincula un panel con su código y el código de vinculación", async () => {
     const props = montarPaneles([]);
     fireEvent.change(screen.getByLabelText("Código del panel"), { target: { value: "PNL-CCCC-DDDD" } });
@@ -156,6 +175,11 @@ describe("PanelsManager (pestaña Paneles)", () => {
     fireEvent.change(screen.getByLabelText("Código de vinculación"), { target: { value: "ABCD2345" } });
     fireEvent.click(screen.getByRole("button", { name: "Vincular panel" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/código de vinculación es incorrecto/);
+  });
+
+  it("un técnico no ve Quitar en un panel revocado", () => {
+    montarPaneles([panel({ status: "revoked", online: false })], { canAdmin: false });
+    expect(screen.queryByRole("button", { name: /Quitar/ })).toBeNull();
   });
 
   it("un técnico no ve Vincular panel, Revocar ni Confirmar borrados", () => {

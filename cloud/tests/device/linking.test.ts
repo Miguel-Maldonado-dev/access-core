@@ -8,7 +8,9 @@ import { GET as listLogs } from "@/app/api/v1/installations/[installationId]/log
 import { GET as listSalidas } from "@/app/api/v1/installations/[installationId]/outputs/route";
 import { GET as listPaneles } from "@/app/api/v1/installations/[installationId]/panels/route";
 import { requireTenantRole } from "@/lib/auth/guards";
-import { claimPanelAs, revokePanelAs } from "@/lib/panels/claim";
+import { listLogsAs } from "@/lib/logs";
+import { claimPanelAs, removePanelAs, revokePanelAs } from "@/lib/panels/claim";
+import { listPanelsAs } from "@/lib/panels/list";
 import {
   createLocalUser,
   localAdmin,
@@ -589,6 +591,64 @@ describe("vinculación de paneles", () => {
         installation_id: instA,
       });
       expect((await activar(p1)).status).toBe(200);
+    });
+  });
+
+  describe("removePanel", () => {
+    async function panelRevocado() {
+      const p = nuevoPanel();
+      expect((await registrarYGuardar(p)).status).toBe(201);
+      const { id } = await claimPanelAs(clienteAdminA, instA, p.code, p.claimCode);
+      await revokePanelAs(clienteAdminA, id);
+      return { p, id };
+    }
+    const idsListados = async () =>
+      (await listPanelsAs(clienteAdminA, tenantA, instA, { incluirRevocados: true })).map((x) => x.id);
+
+    it("un técnico no puede quitar (403)", async () => {
+      const { id } = await panelRevocado();
+      await expect(removePanelAs(clienteTecnicoA, id)).rejects.toMatchObject({ status: 403 });
+    });
+
+    it("un admin de otro tenant recibe 404", async () => {
+      const { id } = await panelRevocado();
+      await expect(removePanelAs(clienteAdminB, id)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("un id que no es uuid recibe 404", async () => {
+      await expect(removePanelAs(clienteAdminA, "no-es-uuid")).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("un panel activo recibe 409", async () => {
+      const { id } = await panelEnBase(p1.code);
+      await expect(removePanelAs(clienteAdminA, id)).rejects.toMatchObject({
+        status: 409,
+        message: "Solo se puede quitar un panel revocado.",
+      });
+    });
+
+    it("quita el panel revocado de la lista, es idempotente y conserva sus logs", async () => {
+      const { p, id } = await panelRevocado();
+      expect(await idsListados()).toContain(id);
+      const { error: errorLog } = await admin.from("access_logs").insert({
+        tenant_id: tenantA,
+        installation_id: instA,
+        panel_id: id,
+        local_log_id: 1,
+        ts: new Date(Date.now() - 60_000).toISOString(),
+        allowed: true,
+        source: 0,
+        reason: 0,
+      });
+      expect(errorLog).toBeNull();
+
+      await removePanelAs(clienteAdminA, id);
+      expect(await idsListados()).not.toContain(id);
+      await expect(removePanelAs(clienteAdminA, id)).resolves.toBeUndefined();
+
+      const pagina = await listLogsAs(clienteAdminA, tenantA, instA, { panelId: id, page: 1 });
+      expect(pagina.rows).toHaveLength(1);
+      expect(pagina.rows[0].panel_code).toBe(p.code);
     });
   });
 

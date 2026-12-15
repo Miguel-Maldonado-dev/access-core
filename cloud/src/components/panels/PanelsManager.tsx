@@ -19,6 +19,7 @@ interface Props {
   canAdmin: boolean;
   onClaim: (installationId: string, panelCode: string, claimCode: string) => Promise<ActionResult<ClaimedPanel>>;
   onRevoke: (panelId: string) => Promise<ActionResult>;
+  onRemove: (panelId: string) => Promise<ActionResult>;
   onConfirmDeletions: (panelId: string) => Promise<ActionResult>;
 }
 
@@ -32,6 +33,7 @@ export default function PanelsManager({
   initialNotice = null,
   onClaim,
   onRevoke,
+  onRemove,
   onConfirmDeletions,
 }: Props) {
   const [notice, setNotice] = useState<Notice>(initialNotice);
@@ -49,6 +51,21 @@ export default function PanelsManager({
     startTransition(async () => {
       const r = await onRevoke(p.id);
       setNotice(r.ok ? { kind: "ok", text: `Se revocó ${p.panel_code}.` } : { kind: "error", text: r.error });
+    });
+  }
+
+  function quitar(p: PanelRow) {
+    if (
+      !window.confirm(
+        `¿Quitar el panel ${p.panel_code} de la instalación? Sus logs se conservan hasta que caduquen. Si el equipo vuelve a conectarse aparecerá como pendiente.`,
+      )
+    ) {
+      return;
+    }
+    setNotice(null);
+    startTransition(async () => {
+      const r = await onRemove(p.id);
+      setNotice(r.ok ? { kind: "ok", text: `Se quitó ${p.panel_code}.` } : { kind: "error", text: r.error });
     });
   }
 
@@ -141,6 +158,11 @@ export default function PanelsManager({
                         {canAdmin && p.status !== "revoked" && (
                           <button type="button" className="link-danger" disabled={pendiente} onClick={() => revocar(p)}>
                             Revocar <span className="sr-only">{p.panel_code}</span>
+                          </button>
+                        )}
+                        {canAdmin && p.status === "revoked" && (
+                          <button type="button" className="link-danger" disabled={pendiente} onClick={() => quitar(p)}>
+                            Quitar <span className="sr-only">{p.panel_code}</span>
                           </button>
                         )}
                       </div>

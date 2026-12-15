@@ -164,3 +164,30 @@ export async function revokePanelAs(supabase: SupabaseClient, panelId: string): 
   const { error: errorImport } = await admin.from("panel_imports").delete().eq("panel_id", panel.id);
   if (errorImport) throw errorImport;
 }
+
+/**
+ * Quita de la pestaña Paneles un panel revocado del tenant (solo `admin`): `removed_at`. Los logs
+ * se conservan y la purga diaria lo borra después. Idempotente. 404 si el usuario no ve el panel;
+ * 409 si no está revocado.
+ */
+export async function removePanelAs(supabase: SupabaseClient, panelId: string): Promise<void> {
+  const { supabase: cliente } = await requireUser(supabase);
+
+  const noExiste = new HttpError(404, "El panel no existe.");
+  if (!esUuid(panelId)) throw noExiste;
+  const { data: panel, error } = await cliente
+    .from("panels")
+    .select("id, tenant_id")
+    .eq("id", panelId)
+    .maybeSingle<{ id: string; tenant_id: string }>();
+  if (error) throw error;
+  if (!panel) throw noExiste;
+
+  await requireTenantRole(panel.tenant_id, "admin", cliente);
+
+  const { data: quitado, error: errorQuitar } = await createAdminSupabase().rpc("remove_revoked_panel", {
+    p_panel: panel.id,
+  });
+  if (errorQuitar) throw errorQuitar;
+  if (!quitado) throw new HttpError(409, "Solo se puede quitar un panel revocado.");
+}

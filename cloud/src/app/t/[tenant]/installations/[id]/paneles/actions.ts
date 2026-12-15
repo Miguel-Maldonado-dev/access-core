@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { INVALID_DATA, runAction, type ActionResult } from "@/lib/actions";
 import { MAX_SELECTED_IDS, confirmImportAs, type ConfirmImportResult } from "@/lib/device/imports";
-import { claimPanelAs, revokePanelAs, type ClaimedPanel } from "@/lib/panels/claim";
+import { claimPanelAs, removePanelAs, revokePanelAs, type ClaimedPanel } from "@/lib/panels/claim";
 import { confirmDeletionsAs } from "@/lib/panels/deletions";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -33,6 +33,13 @@ export async function revokePanel(panelId: string): Promise<ActionResult> {
   const datos = z.string().safeParse(panelId);
   if (!datos.success) return INVALID_DATA;
   return runAction(async () => revokePanelAs(await createServerSupabase(), datos.data));
+}
+
+/** Quita de la lista un panel revocado (solo `admin`); sus logs se conservan. */
+export async function removePanel(panelId: string): Promise<ActionResult> {
+  const datos = z.string().safeParse(panelId);
+  if (!datos.success) return INVALID_DATA;
+  return runAction(async () => removePanelAs(await createServerSupabase(), datos.data));
 }
 
 /**

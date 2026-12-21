@@ -3,7 +3,7 @@ import DeleteInstallationButton from "@/components/installations/DeleteInstallat
 import PanelsManager from "@/components/panels/PanelsManager";
 import { guardPage, requireTenantRole } from "@/lib/auth/guards";
 import { getInstallationForPage } from "@/lib/installations";
-import { listPanelsAs } from "@/lib/panels/list";
+import { listPanelVpnIpsAs, listPanelsAs } from "@/lib/panels/list";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { deleteInstallation } from "../../actions";
 import { claimPanel, confirmDeletions, removePanel, revokePanel } from "./actions";
@@ -28,6 +28,7 @@ export default async function PanelsPage({
   ]);
 
   const esAdmin = acceso.role === "admin";
+  const vpnIps = esAdmin ? await guardPage(listPanelVpnIpsAs(supabase, tenant, id)) : undefined;
   const eliminar = deleteInstallation.bind(null, tenant, instalacion.id);
 
   return (
@@ -38,6 +39,7 @@ export default async function PanelsPage({
         installationRevision={instalacion.revision}
         panels={paneles}
         canAdmin={esAdmin}
+        vpnIps={vpnIps}
         initialNotice={
           consulta.aviso === "sin-importacion"
             ? {

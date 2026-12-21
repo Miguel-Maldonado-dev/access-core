@@ -17,6 +17,8 @@ interface Props {
   initialNotice?: Notice;
   /** `admin` del tenant: solo él ve las acciones de escritura (las acciones ya dan 403 a un técnico). */
   canAdmin: boolean;
+  /** IP de la VPN por id de panel; solo se pasa al admin (sin la prop no se muestra nada). */
+  vpnIps?: Record<string, string>;
   onClaim: (installationId: string, panelCode: string, claimCode: string) => Promise<ActionResult<ClaimedPanel>>;
   onRevoke: (panelId: string) => Promise<ActionResult>;
   onRemove: (panelId: string) => Promise<ActionResult>;
@@ -30,6 +32,7 @@ export default function PanelsManager({
   installationRevision,
   panels,
   canAdmin,
+  vpnIps,
   initialNotice = null,
   onClaim,
   onRevoke,
@@ -115,6 +118,11 @@ export default function PanelsManager({
                   <tr key={p.id} className="border-b border-line align-top last:border-0">
                     <th scope="row" className="px-4 py-3 font-mono font-medium whitespace-nowrap">
                       {p.panel_code}
+                      {vpnIps && (
+                        <span className="mt-1 block font-sans text-xs font-normal text-muted">
+                          {`IP VPN: ${vpnIps[p.id] ?? "—"}`}
+                        </span>
+                      )}
                     </th>
                     <td className="px-4 py-3">
                       <span className="block">{PANEL_STATUS_LABEL[p.status]}</span>

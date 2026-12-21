@@ -222,6 +222,8 @@ Accesos temporales para visitas y paquetería, con un lector **ZK-QR-500** conec
 
 `acceso-cloud` es un servicio systemd aparte, que `install.sh` instala y arranca junto con `acceso-daemon` y `acceso-web`. Sincroniza la base del panel con la plataforma en la nube (`cloud/` del repositorio): se registra, se vincula a una instalación, sube los cambios que haces en el panel, baja los que se hacen en la nube y sube los logs de acceso. Escucha avisos por MQTT para sincronizar al instante y, si el broker no responde, sigue sincronizando por HTTPS cada 5 minutos. **El panel nunca depende de la nube para abrir**: el daemon y la autorización local no cambian, y con `acceso-cloud` detenido o sin internet todo funciona igual.
 
+En cada petición autenticada el agente manda la cabecera `X-Acc-Vpn-Ip` con la IPv4 de la interfaz `wg0` (la VPN WireGuard), o `-` si no hay VPN; la nube la muestra al admin en la pestaña Paneles.
+
 Configuración en `/etc/acceso/cloud.env` (modo 600, dueño `acceso`; el agente guarda ahí su credencial `CLOUD_PANEL_CODE` y `CLOUD_DEVICE_TOKEN`, que no se deben tocar a mano):
 
 ```bash

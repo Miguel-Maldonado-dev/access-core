@@ -1,6 +1,7 @@
 import "server-only";
 import { requireInstallationAccess } from "@/lib/access-data";
 import type { DataClient } from "@/lib/auth/guards";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import type { PanelRow } from "@/lib/panels/view";
 
 /**
@@ -23,4 +24,24 @@ export async function listPanelsAs(
   const { data, error } = await consulta.order("panel_code");
   if (error) throw error;
   return data as PanelRow[];
+}
+
+/**
+ * IP de la VPN de los paneles de una instalación, por id de panel (solo los que la tienen).
+ * Solo `admin` del tenant (403 a un técnico); la columna no es legible con la sesión del usuario,
+ * así que se lee con la llave secreta tras comprobar el rol (`requireInstallationAccess` exige `admin`) y que la instalación sea del tenant.
+ */
+export async function listPanelVpnIpsAs(
+  client: DataClient,
+  tenantId: string,
+  installationId: string,
+): Promise<Record<string, string>> {
+  await requireInstallationAccess(client, tenantId, installationId, "admin");
+  const { data, error } = await createAdminSupabase()
+    .from("panels")
+    .select("id, vpn_ip")
+    .eq("installation_id", installationId)
+    .not("vpn_ip", "is", null);
+  if (error) throw error;
+  return Object.fromEntries((data as { id: string; vpn_ip: string }[]).map((p) => [p.id, p.vpn_ip]));
 }

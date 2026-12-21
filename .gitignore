@@ -25,3 +25,6 @@ build/
 
 # Notas de trabajo de las sesiones de Claude (superpowers)
 .superpowers/
+
+# Procedimiento de instalación con la contraseña estándar de los paneles: no va al repositorio público
+docs/instalacion/

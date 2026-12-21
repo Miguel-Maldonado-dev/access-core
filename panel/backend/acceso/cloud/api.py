@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Mapping, Optional
 import httpx
 
 from acceso.cloud.identity import Identity
+from acceso.cloud.vpn import vpn_ip
 from acceso.constants import SCHEMA_VERSION
 
 API_PREFIX = "/api/device/v1"
@@ -93,6 +94,7 @@ class CloudApi:
             if self._authorization is None:
                 raise RuntimeError("Falta llamar a authenticate() antes de usar la API del dispositivo")
             headers["Authorization"] = self._authorization
+            headers["X-Acc-Vpn-Ip"] = vpn_ip() or "-"
         try:
             response = self._client.request(method, path, headers=headers, **kwargs)
         except httpx.HTTPError as exc:

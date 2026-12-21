@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { safeEqualHex, sha256Hex } from "@/lib/crypto";
 import { DeviceApiError, unauthorized } from "@/lib/device/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
@@ -39,11 +40,23 @@ export function panelSchemaFrom(req: Request): number {
 }
 
 /**
+ * `X-Acc-Vpn-Ip` → qué hacer con `panels.vpn_ip`: una IPv4 válida la guarda, `-` o vacía (sin VPN) la
+ * limpia y cualquier otra cosa (ausente, texto, IPv6, fuera de rango; vacía sí la limpia) la deja como está.
+ */
+export function vpnIpFrom(req: Request): string | null | undefined {
+  const crudo = req.headers.get("x-acc-vpn-ip");
+  if (crudo === null) return undefined;
+  const valor = crudo.trim();
+  if (valor === "-" || valor === "") return null;
+  return z.ipv4().safeParse(valor).success ? valor : undefined;
+}
+
+/**
  * Autentica una petición de la API de dispositivos.
  * Valida `Authorization: Device <panel_code>.<device_token>` contra `device_token_hash`
  * (en tiempo constante) y que el panel esté en `staging`, `awaiting_review` o `active`.
  * Cualquier otro caso lanza `DeviceApiError` 401 `unauthorized` (lo responde `deviceRoute`).
- * Actualiza `last_seen_at`. El token nunca se registra.
+ * Actualiza `last_seen_at` y, si llega `X-Acc-Vpn-Ip` válida, `vpn_ip`. El token nunca se registra.
  */
 export async function authenticateDevice(req: Request): Promise<Panel> {
   // Con cacheComponents, leer los headers de la petición hace dinámico un GET: Next
@@ -67,9 +80,10 @@ export async function authenticateDevice(req: Request): Promise<Panel> {
     throw unauthorized();
   }
 
+  const vpnIp = vpnIpFrom(req);
   const { error: errorVisto } = await admin
     .from("panels")
-    .update({ last_seen_at: new Date().toISOString() })
+    .update({ last_seen_at: new Date().toISOString(), ...(vpnIp !== undefined ? { vpn_ip: vpnIp } : {}) })
     .eq("id", panel.id);
   if (errorVisto) throw errorVisto;
 

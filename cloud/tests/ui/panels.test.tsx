@@ -51,7 +51,11 @@ const panel = (parcial: Partial<PanelRow> = {}): PanelRow => ({
 
 function montarPaneles(
   paneles: PanelRow[],
-  { revision = 7, canAdmin = true }: { revision?: number; canAdmin?: boolean } = {},
+  {
+    revision = 7,
+    canAdmin = true,
+    vpnIps,
+  }: { revision?: number; canAdmin?: boolean; vpnIps?: Record<string, string> } = {},
 ) {
   const props = {
     installationId: "inst-1",
@@ -59,6 +63,7 @@ function montarPaneles(
     installationRevision: revision,
     panels: paneles,
     canAdmin,
+    vpnIps,
     onClaim: vi.fn(async () => ok({ id: "p-9", panel_code: "PNL-CCCC-DDDD", status: "claimed" as const, installation_id: "inst-1" })),
     onRevoke: vi.fn(async () => ok(undefined)),
     onRemove: vi.fn(async () => ok(undefined)),
@@ -69,6 +74,17 @@ function montarPaneles(
 }
 
 describe("PanelsManager (pestaña Paneles)", () => {
+  it("el admin ve la IP VPN del panel, o un guion si no la tiene", () => {
+    montarPaneles([panel(), panel({ id: "p-2", panel_code: "PNL-CCCC-DDDD" })], { vpnIps: { "p-1": "10.66.0.10" } });
+    expect(screen.getByText("IP VPN: 10.66.0.10")).toBeTruthy();
+    expect(screen.getByText("IP VPN: —")).toBeTruthy();
+  });
+
+  it("sin la prop vpnIps no aparece IP VPN", () => {
+    montarPaneles([panel()], { canAdmin: false });
+    expect(screen.queryByText(/IP VPN/)).toBeNull();
+  });
+
   it("muestra Fuera de línea cuando online es false y En línea cuando es true", () => {
     montarPaneles([panel({ online: false }), panel({ id: "p-2", panel_code: "PNL-CCCC-DDDD", online: true })]);
     const filas = screen.getAllByRole("row").slice(1);

@@ -3,7 +3,7 @@ import TenantsAdmin from "@/components/tenants/TenantsAdmin";
 import { guardPage } from "@/lib/auth/guards";
 import { listTenantsAs } from "@/lib/tenants/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { addTenantAdmin, createTenant, setTenantSuspended } from "./actions";
+import { addTenantAdmin, createTenant, listTenantMembers, setTenantSuspended, setUserPassword } from "./actions";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Tenants" };
@@ -19,6 +19,8 @@ export default async function TenantsPage() {
         onCreate={createTenant}
         onSetSuspended={setTenantSuspended}
         onAddAdmin={addTenantAdmin}
+        onListMembers={listTenantMembers}
+        onSetPassword={setUserPassword}
       />
     </div>
   );

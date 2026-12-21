@@ -4,7 +4,7 @@ import { guardPage } from "@/lib/auth/guards";
 import { getViewer } from "@/lib/auth/viewer";
 import { listMembersAs } from "@/lib/tenants/members";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { addMember, changeMemberRole, removeMember } from "./actions";
+import { addMember, changeMemberRole, removeMember, setMemberPassword } from "./actions";
 
 export const instant = false;
 export const metadata: Metadata = { title: "Usuarios" };
@@ -27,6 +27,7 @@ export default async function UsersPage({ params }: PageProps<"/t/[tenant]/users
         onAdd={addMember}
         onChangeRole={changeMemberRole}
         onRemove={removeMember}
+        onSetPassword={setMemberPassword}
       />
     </div>
   );

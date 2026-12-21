@@ -59,6 +59,13 @@ describe("TenantsAdmin (/admin/tenants)", () => {
       onCreate: vi.fn(async () => ok({ tenantId: "t-3", existingAccount: false })),
       onSetSuspended: vi.fn(async () => ok(undefined)),
       onAddAdmin: vi.fn(async () => ok({ existingAccount: false })),
+      onListMembers: vi.fn(async () =>
+        ok<TenantMember[]>([
+          { userId: "u-ana", email: "ana@ejemplo.mx", role: "admin" },
+          { userId: "u-tec", email: "tec@ejemplo.mx", role: "tecnico" },
+        ]),
+      ),
+      onSetPassword: vi.fn(async () => ok(undefined)),
       ...overrides,
     };
     render(<TenantsAdmin {...props} />);
@@ -140,6 +147,26 @@ describe("TenantsAdmin (/admin/tenants)", () => {
     await confirmacion("Se reactivó «Residencial Del Lago».");
   });
 
+  it("Usuarios carga los miembros y permite cambiar la contraseña de cada uno", async () => {
+    const props = montar();
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios de Fraccionamiento Las Palmas" }));
+    await screen.findByText("Usuarios de «Fraccionamiento Las Palmas»");
+    expect(props.onListMembers).toHaveBeenCalledWith("t-1");
+    expect(screen.getAllByRole("button", { name: /^Cambiar contraseña a / })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña a tec@ejemplo.mx" }));
+    escribir("Nueva contraseña", "Clave-segura-9");
+    escribir("Repite la nueva contraseña", "Clave-segura-9");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    await confirmacion("Contraseña actualizada. Se cerraron las sesiones de tec@ejemplo.mx.");
+    expect(props.onSetPassword).toHaveBeenCalledWith("t-1", "u-tec", "Clave-segura-9", "Clave-segura-9");
+  });
+
+  it("si falla la carga de usuarios, muestra el error", async () => {
+    montar({ onListMembers: vi.fn(async () => error("Sin acceso.", 403)) });
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios de Fraccionamiento Las Palmas" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Sin acceso.");
+  });
+
   it("ya no ofrece reenviar invitaciones", () => {
     montar();
     expect(screen.queryByRole("button", { name: /Reenviar/ })).toBeNull();
@@ -194,6 +221,7 @@ describe("MembersManager (/t/[tenant]/users)", () => {
       onAdd: vi.fn(async () => ok({ existingAccount: false })),
       onChangeRole: vi.fn(async () => ok({ self: false })),
       onRemove: vi.fn(async () => ok({ self: false })),
+      onSetPassword: vi.fn(async () => ok(undefined)),
       ...overrides,
     };
     render(<MembersManager {...props} />);
@@ -236,6 +264,43 @@ describe("MembersManager (/t/[tenant]/users)", () => {
     const props = montar();
     fireEvent.click(screen.getByRole("button", { name: "Quitar a tec@ejemplo.mx" }));
     expect(props.onRemove).not.toHaveBeenCalled();
+  });
+
+  it("ofrece Cambiar contraseña en cada miembro salvo el usuario actual", () => {
+    montar();
+    expect(screen.queryByRole("button", { name: "Cambiar contraseña a ana@ejemplo.mx" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cambiar contraseña a tec@ejemplo.mx" })).toBeTruthy();
+  });
+
+  it("cambia la contraseña de un miembro y avisa con su correo", async () => {
+    const props = montar();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña a tec@ejemplo.mx" }));
+    escribir("Nueva contraseña", "Clave-segura-9");
+    escribir("Repite la nueva contraseña", "Clave-segura-9");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    await confirmacion("Contraseña actualizada. Se cerraron las sesiones de tec@ejemplo.mx.");
+    expect(props.onSetPassword).toHaveBeenCalledWith("t-1", "u-tec", "Clave-segura-9", "Clave-segura-9");
+  });
+
+  it("al cambiar la contraseña con valores distintos no llama a la acción", async () => {
+    const props = montar();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña a tec@ejemplo.mx" }));
+    escribir("Nueva contraseña", "Clave-segura-9");
+    escribir("Repite la nueva contraseña", "otra-clave-xyz");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Las contraseñas no coinciden.");
+    expect(props.onSetPassword).not.toHaveBeenCalled();
+  });
+
+  it("muestra el error del servidor al cambiar la contraseña", async () => {
+    montar({ onSetPassword: vi.fn(async () => error("La contraseña es muy débil: usa letras, números y símbolos.", 400)) });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña a tec@ejemplo.mx" }));
+    escribir("Nueva contraseña", "abc12345");
+    escribir("Repite la nueva contraseña", "abc12345");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "La contraseña es muy débil: usa letras, números y símbolos.",
+    );
   });
 
   /** Llena el formulario "Agregar usuario". */

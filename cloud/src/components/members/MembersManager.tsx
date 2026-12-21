@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import ChangePasswordForm from "@/components/members/ChangePasswordForm";
 import Notices, { type Notice } from "@/components/Notices";
 import PasswordFields, { passwordMismatch } from "@/components/PasswordFields";
 import type { ActionResult } from "@/lib/actions";
@@ -15,6 +16,7 @@ interface Props {
   onAdd: (tenantId: string, email: string, password: string, role: TenantRole) => Promise<ActionResult<AccountResult>>;
   onChangeRole: (tenantId: string, userId: string, role: TenantRole) => Promise<ActionResult<MemberChange>>;
   onRemove: (tenantId: string, userId: string) => Promise<ActionResult<MemberChange>>;
+  onSetPassword: (tenantId: string, userId: string, password: string, confirm: string) => Promise<ActionResult>;
 }
 
 /**
@@ -28,8 +30,10 @@ export default function MembersManager({
   onAdd,
   onChangeRole,
   onRemove,
+  onSetPassword,
 }: Props) {
   const [notice, setNotice] = useState<Notice>(null);
+  const [cambiando, setCambiando] = useState<TenantMember | null>(null);
   const [pendiente, startTransition] = useTransition();
 
   function cambiarRol(m: TenantMember) {
@@ -70,6 +74,16 @@ export default function MembersManager({
     <div className="grid grid-cols-1 gap-6">
       <AddMemberForm tenantId={tenantId} onAdd={onAdd} onNotice={setNotice} />
 
+      {cambiando && (
+        <ChangePasswordForm
+          key={cambiando.userId}
+          member={cambiando}
+          onSubmit={(userId, password, confirm) => onSetPassword(tenantId, userId, password, confirm)}
+          onNotice={setNotice}
+          onClose={() => setCambiando(null)}
+        />
+      )}
+
       {/* El aviso va junto a la tabla: vacío, apenas ocupa espacio. */}
       <div className="grid grid-cols-1 gap-3">
         <Notices notice={notice} />
@@ -105,6 +119,19 @@ export default function MembersManager({
                         {m.role === "admin" ? "Hacer técnico" : "Hacer administrador"}{" "}
                         <span className="sr-only">a {m.email}</span>
                       </button>
+                      {m.userId !== currentUserId && (
+                        <button
+                          type="button"
+                          className="link-action"
+                          disabled={pendiente}
+                          onClick={() => {
+                            setNotice(null);
+                            setCambiando(m);
+                          }}
+                        >
+                          Cambiar contraseña <span className="sr-only">a {m.email}</span>
+                        </button>
+                      )}
                       <button type="button" className="link-danger" disabled={pendiente} onClick={() => quitar(m)}>
                         Quitar <span className="sr-only">a {m.email}</span>
                       </button>

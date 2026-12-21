@@ -9,7 +9,12 @@ import {
   setTenantSuspendedAs,
   type CreatedTenant,
 } from "@/lib/tenants/admin";
-import type { AccountResult } from "@/lib/tenants/members";
+import {
+  listTenantMembersAsPlatformAdmin,
+  setUserPasswordAsPlatformAdmin,
+  type AccountResult,
+  type TenantMember,
+} from "@/lib/tenants/members";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /**
@@ -48,4 +53,26 @@ export async function addTenantAdmin(
   const datos = z.tuple([texto, texto, contrasena]).safeParse([tenantId, email, password]);
   if (!datos.success) return INVALID_DATA;
   return runAction(async () => addTenantAdminAs(await createServerSupabase(), ...datos.data));
+}
+
+/** Miembros de un tenant, para elegir a quién cambiarle la contraseña. */
+export async function listTenantMembers(tenantId: string): Promise<ActionResult<TenantMember[]>> {
+  const datos = texto.safeParse(tenantId);
+  if (!datos.success) return INVALID_DATA;
+  return runAction(async () => listTenantMembersAsPlatformAdmin(await createServerSupabase(), datos.data));
+}
+
+/** Pone una contraseña nueva a cualquier usuario de un tenant y cierra sus sesiones. No se registra ni se devuelve. */
+export async function setUserPassword(
+  tenantId: string,
+  userId: string,
+  password: string,
+  confirm: string,
+): Promise<ActionResult> {
+  const datos = z.tuple([texto, texto, contrasena, contrasena]).safeParse([tenantId, userId, password, confirm]);
+  if (!datos.success) return INVALID_DATA;
+  if (password !== confirm) return { ok: false, status: 400, error: "Las contraseñas no coinciden." };
+  return runAction(async () =>
+    setUserPasswordAsPlatformAdmin(await createServerSupabase(), datos.data[0], datos.data[1], datos.data[2]),
+  );
 }

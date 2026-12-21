@@ -8,6 +8,7 @@ import {
   addMemberAs,
   changeMemberRoleAs,
   removeMemberAs,
+  setMemberPasswordAs,
   type AccountResult,
   type MemberChange,
 } from "@/lib/tenants/members";
@@ -55,4 +56,19 @@ export async function removeMember(tenantId: string, userId: string): Promise<Ac
   const resultado = await runAction(async () => removeMemberAs(await createServerSupabase(), ...datos.data));
   if (resultado.ok && resultado.data.self) redirect("/");
   return resultado;
+}
+
+/** Pone una contraseña nueva a un miembro y cierra sus sesiones. La contraseña no se registra ni se devuelve. */
+export async function setMemberPassword(
+  tenantId: string,
+  userId: string,
+  password: string,
+  confirm: string,
+): Promise<ActionResult> {
+  const datos = z.tuple([texto, texto, contrasena, contrasena]).safeParse([tenantId, userId, password, confirm]);
+  if (!datos.success) return INVALID_DATA;
+  if (password !== confirm) return { ok: false, status: 400, error: "Las contraseñas no coinciden." };
+  return runAction(async () =>
+    setMemberPasswordAs(await createServerSupabase(), datos.data[0], datos.data[1], datos.data[2]),
+  );
 }

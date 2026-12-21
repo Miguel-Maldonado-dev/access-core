@@ -1,25 +1,31 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import ChangePasswordForm from "@/components/members/ChangePasswordForm";
 import Notices, { type Notice } from "@/components/Notices";
 import PasswordFields, { passwordMismatch } from "@/components/PasswordFields";
 import type { ActionResult } from "@/lib/actions";
 import type { CreatedTenant, TenantSummary } from "@/lib/tenants/admin";
-import type { AccountResult } from "@/lib/tenants/members";
+import { ROLE_LABEL } from "@/lib/roles";
+import type { AccountResult, TenantMember } from "@/lib/tenants/members";
 
 interface Props {
   tenants: TenantSummary[];
   onCreate: (name: string, adminEmail: string, password: string) => Promise<ActionResult<CreatedTenant>>;
   onSetSuspended: (tenantId: string, suspended: boolean) => Promise<ActionResult>;
   onAddAdmin: (tenantId: string, email: string, password: string) => Promise<ActionResult<AccountResult>>;
+  onListMembers: (tenantId: string) => Promise<ActionResult<TenantMember[]>>;
+  onSetPassword: (tenantId: string, userId: string, password: string, confirm: string) => Promise<ActionResult>;
 }
 
 const CUENTA_EXISTENTE = "Ese correo ya tenía cuenta: se agregó como administrador y conserva su contraseña.";
 
 /** /admin/tenants: alta de tenants con su primer administrador, lista, suspensión y altas de administradores. */
-export default function TenantsAdmin({ tenants, onCreate, onSetSuspended, onAddAdmin }: Props) {
+export default function TenantsAdmin({ tenants, onCreate, onSetSuspended, onAddAdmin, onListMembers, onSetPassword }: Props) {
   const [notice, setNotice] = useState<Notice>(null);
   const [agregando, setAgregando] = useState<TenantSummary | null>(null);
+  const [usuarios, setUsuarios] = useState<{ tenant: TenantSummary; members: TenantMember[] } | null>(null);
+  const [cambiando, setCambiando] = useState<TenantMember | null>(null);
   const [pendiente, startTransition] = useTransition();
 
   function cambiarSuspension(t: TenantSummary) {
@@ -43,6 +49,19 @@ export default function TenantsAdmin({ tenants, onCreate, onSetSuspended, onAddA
     });
   }
 
+  function verUsuarios(t: TenantSummary) {
+    setNotice(null);
+    setCambiando(null);
+    startTransition(async () => {
+      const r = await onListMembers(t.id);
+      if (!r.ok) {
+        setNotice({ kind: "error", text: r.error });
+        return;
+      }
+      setUsuarios({ tenant: t, members: r.data });
+    });
+  }
+
   return (
     <div className="grid grid-cols-1 gap-6">
       <NewTenantForm onCreate={onCreate} onNotice={setNotice} />
@@ -54,6 +73,60 @@ export default function TenantsAdmin({ tenants, onCreate, onSetSuspended, onAddA
           onAddAdmin={onAddAdmin}
           onNotice={setNotice}
           onClose={() => setAgregando(null)}
+        />
+      )}
+
+      {usuarios && (
+        <section className="panel" aria-labelledby="usuarios-tenant">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="usuarios-tenant" className="text-lg font-semibold">
+              Usuarios de «{usuarios.tenant.name}»
+            </h2>
+            <button
+              type="button"
+              className="btn-quiet"
+              onClick={() => {
+                setUsuarios(null);
+                setCambiando(null);
+              }}
+            >
+              Cerrar
+            </button>
+          </div>
+          {usuarios.members.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">Este tenant no tiene usuarios.</p>
+          ) : (
+            <ul className="mt-3 grid gap-2 text-sm">
+              {usuarios.members.map((m) => (
+                <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="[overflow-wrap:anywhere]">
+                    {m.email} <span className="text-muted">({ROLE_LABEL[m.role]})</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="link-action"
+                    disabled={pendiente}
+                    onClick={() => {
+                      setNotice(null);
+                      setCambiando(m);
+                    }}
+                  >
+                    Cambiar contraseña <span className="sr-only">a {m.email}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {usuarios && cambiando && (
+        <ChangePasswordForm
+          key={cambiando.userId}
+          member={cambiando}
+          onSubmit={(userId, password, confirm) => onSetPassword(usuarios.tenant.id, userId, password, confirm)}
+          onNotice={setNotice}
+          onClose={() => setCambiando(null)}
         />
       )}
 
@@ -108,6 +181,9 @@ export default function TenantsAdmin({ tenants, onCreate, onSetSuspended, onAddA
                         }}
                       >
                         Agregar administrador <span className="sr-only">a {t.name}</span>
+                      </button>
+                      <button type="button" className="link-action" disabled={pendiente} onClick={() => verUsuarios(t)}>
+                        Usuarios <span className="sr-only">de {t.name}</span>
                       </button>
                       <button
                         type="button"

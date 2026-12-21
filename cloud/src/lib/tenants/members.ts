@@ -1,7 +1,7 @@
 import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { isPlatformAdmin, requireTenantRole, requireUser, type TenantRole } from "@/lib/auth/guards";
+import { isPlatformAdmin, requirePlatformAdmin, requireTenantRole, requireUser, type TenantRole } from "@/lib/auth/guards";
 import { parsePassword } from "@/lib/auth/session";
 import { parseEmail } from "@/lib/email";
 import { HttpError } from "@/lib/errors";
@@ -19,7 +19,11 @@ export const LAST_ADMIN_MESSAGE = "El tenant debe tener al menos un administrado
 const YA_ES_MIEMBRO = "Ese correo ya es miembro del tenant.";
 export const PENDING_ELSEWHERE_MESSAGE =
   "Ese correo tiene una cuenta pendiente en otra organización. Pide al súper administrador que la active.";
-const NO_ES_MIEMBRO = "Ese usuario no es miembro del tenant.";
+export const NO_ES_MIEMBRO = "Ese usuario no es miembro del tenant.";
+export const OTRA_ORGANIZACION =
+  "Este usuario pertenece a otra organización; pide al súper administrador que cambie su contraseña.";
+export const CAMBIO_PROPIO = "Para cambiar tu propia contraseña usa «¿Olvidaste tu contraseña?».";
+const CONTRASENA_DEBIL = "La contraseña es muy débil: usa letras, números y símbolos.";
 const esUuid = (s: string) => z.guid().safeParse(s).success;
 
 export interface TenantMember {
@@ -41,6 +45,11 @@ export interface AccountResult {
 /** `self`: el cambio fue sobre el propio usuario (puede haber perdido el acceso). */
 export interface MemberChange {
   self: boolean;
+}
+
+/** `weak_password` de Auth → 400 en español; no hace nada si no hay error o es otro. */
+function traducirContrasenaDebil(error: { code?: string } | null): void {
+  if (error?.code === "weak_password") throw new HttpError(400, CONTRASENA_DEBIL);
 }
 
 /** Correo y confirmación de los usuarios de Auth pedidos (llave secreta). */
@@ -86,9 +95,7 @@ async function obtenerCuenta(
   if (!userId) {
     const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
     if (!error) return { userId: data.user.id, created: true, existing: false };
-    if (error.code === "weak_password") {
-      throw new HttpError(400, "La contraseña es muy débil: usa letras, números y símbolos.");
-    }
+    traducirContrasenaDebil(error);
     if (error.code !== "email_exists") throw error;
     // La cuenta se creó entre la búsqueda y el alta: se trata como cuenta existente.
     userId = await buscarUsuario(admin, email);
@@ -112,9 +119,7 @@ async function obtenerCuenta(
     }
   }
   const { error } = await admin.auth.admin.updateUserById(userId, { password, email_confirm: true });
-  if (error?.code === "weak_password") {
-    throw new HttpError(400, "La contraseña es muy débil: usa letras, números y símbolos.");
-  }
+  traducirContrasenaDebil(error);
   if (error) throw error;
   return { userId, created: false, existing: false };
 }
@@ -162,9 +167,8 @@ function traducirError(error: PostgrestError | null): void {
   throw error;
 }
 
-/** Miembros del tenant con su correo y su rol, ordenados por correo (solo `admin`). */
-export async function listMembersAs(supabase: SupabaseClient, tenantId: string): Promise<TenantMember[]> {
-  const { supabase: cliente } = await requireTenantRole(tenantId, "admin", supabase);
+/** Miembros del tenant con correo y rol, por correo, leídos con `cliente` (RLS o llave secreta). */
+async function leerMiembros(cliente: SupabaseClient, tenantId: string): Promise<TenantMember[]> {
   const { data, error } = await cliente
     .from("tenant_members")
     .select("user_id, role")
@@ -180,6 +184,79 @@ export async function listMembersAs(supabase: SupabaseClient, tenantId: string):
       role: m.role,
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
+}
+
+/** Miembros del tenant con su correo y su rol, ordenados por correo (solo `admin`). */
+export async function listMembersAs(supabase: SupabaseClient, tenantId: string): Promise<TenantMember[]> {
+  const { supabase: cliente } = await requireTenantRole(tenantId, "admin", supabase);
+  return leerMiembros(cliente, tenantId);
+}
+
+/** Miembros de cualquier tenant, para el súper administrador (llave secreta, tras `requirePlatformAdmin`). */
+export async function listTenantMembersAsPlatformAdmin(
+  supabase: SupabaseClient,
+  tenantId: string,
+): Promise<TenantMember[]> {
+  await requirePlatformAdmin(supabase);
+  if (!esUuid(tenantId)) return [];
+  return leerMiembros(createAdminSupabase(), tenantId);
+}
+
+/**
+ * Pone la contraseña a un miembro del tenant y cierra sus sesiones. Orden: guardas, validación,
+ * cambio y cierre de sesiones. `porSuperAdmin` permite además a usuarios de otros tenants o
+ * súper administradores. La contraseña nunca se registra ni se devuelve.
+ */
+async function cambiarContrasena(
+  actorId: string,
+  tenantId: string,
+  userId: string,
+  password: string,
+  porSuperAdmin: boolean,
+): Promise<void> {
+  if (!esUuid(userId) || !esUuid(tenantId)) throw new HttpError(404, NO_ES_MIEMBRO);
+  if (userId === actorId) throw new HttpError(400, CAMBIO_PROPIO);
+
+  // Con la llave secreta (salta RLS): interesan las membresías de todos los tenants.
+  const admin = createAdminSupabase();
+  const { data: membresias, error } = await admin
+    .from("tenant_members")
+    .select("tenant_id")
+    .eq("user_id", userId);
+  if (error) throw error;
+  if (!membresias.some((m) => m.tenant_id === tenantId)) throw new HttpError(404, NO_ES_MIEMBRO);
+  if (!porSuperAdmin && (membresias.length > 1 || (await isPlatformAdmin(userId)))) {
+    throw new HttpError(403, OTRA_ORGANIZACION);
+  }
+
+  parsePassword(password);
+  const { error: errorCambio } = await admin.auth.admin.updateUserById(userId, { password });
+  traducirContrasenaDebil(errorCambio);
+  if (errorCambio) throw errorCambio;
+  const { error: errorSesiones } = await admin.rpc("auth_revoke_user_sessions", { p_user: userId });
+  if (errorSesiones) throw errorSesiones;
+}
+
+/** Cambia la contraseña de un miembro exclusivo del tenant, sin correo (solo `admin`). */
+export async function setMemberPasswordAs(
+  supabase: SupabaseClient,
+  tenantId: string,
+  userId: string,
+  password: string,
+): Promise<void> {
+  const acceso = await requireTenantRole(tenantId, "admin", supabase);
+  await cambiarContrasena(acceso.userId, tenantId, userId, password, false);
+}
+
+/** Cambia la contraseña de cualquier miembro del tenant, aunque lo sea de otros (solo súper administrador). */
+export async function setUserPasswordAsPlatformAdmin(
+  supabase: SupabaseClient,
+  tenantId: string,
+  userId: string,
+  password: string,
+): Promise<void> {
+  const actor = await requirePlatformAdmin(supabase);
+  await cambiarContrasena(actor.userId, tenantId, userId, password, true);
 }
 
 /** Da de alta a un miembro del tenant con su cuenta, sin invitación (solo `admin`). */

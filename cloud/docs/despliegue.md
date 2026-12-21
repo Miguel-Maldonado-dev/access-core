@@ -26,7 +26,7 @@ Reglas que valen en todos los pasos: **nunca** subas secretos al repositorio (es
    supabase db push --remote
    ```
 
-   Aplica los 22 archivos de `cloud/supabase/migrations/` por orden de nombre: `org`, `replicated`, `panels`, `sync`, `notify`, `tenant_admin_guard`, `conflicts_review`, `claim_panel_neutral_author`, `control_button_panels`, `panel_commands`, `api_keys`, `remote_open`, `logs_listen_retention`, `revoke_panel_cleanup`, `deleted_rows_purge`, `api_key_rate_limit`, `delete_installation`, `api_batch`, `orphan_panel_rows_cleanup`, `phones_calls`, `qr_codes` y `remove_revoked_panel`. `sync` programa con `pg_cron` el borrado de logs con más de 12 meses; `notify` crea el trigger que avisa los cambios de revisión. Comprueba con `supabase migration list` que las 22 están aplicadas en local y en remoto.
+   Aplica los 23 archivos de `cloud/supabase/migrations/` por orden de nombre: `org`, `replicated`, `panels`, `sync`, `notify`, `tenant_admin_guard`, `conflicts_review`, `claim_panel_neutral_author`, `control_button_panels`, `panel_commands`, `api_keys`, `remote_open`, `logs_listen_retention`, `revoke_panel_cleanup`, `deleted_rows_purge`, `api_key_rate_limit`, `delete_installation`, `api_batch`, `orphan_panel_rows_cleanup`, `phones_calls`, `qr_codes`, `remove_revoked_panel` y `auth_revoke_user_sessions`. `sync` programa con `pg_cron` el borrado de logs con más de 12 meses; `notify` crea el trigger que avisa los cambios de revisión. Comprueba con `supabase migration list` que las 23 están aplicadas en local y en remoto.
 
    **Ojo:** las versiones recientes de la CLI aplican al Supabase **local** por omisión (`Target: local stack`). Para el proyecto en la nube hay que pasar `--remote` en `db push` y en `migration list`.
 
@@ -66,6 +66,8 @@ Reglas que valen en todos los pasos: **nunca** subas secretos al repositorio (es
      Si en el paso 4 la revisión ya subió, el claim `role` no vale `service_role`: revisa con `select current_setting('request.jwt.claims', true)` dentro de una función RPC de prueba y no publiques la web nueva hasta corregirlo. Al final borra el titular de prueba (`delete from public.holders where name = 'Prueba lote' and installation_id = '<INST>'` en el SQL Editor).
 
    - `remove_revoked_panel` (quitar un panel revocado): archivo `20261215230345_remove_revoked_panel.sql`. Agrega `panels.removed_at` (solo con `status='revoked'`) y `public.remove_revoked_panel` (solo `service_role`, idempotente); `reregister_revoked_panel` limpia `removed_at`. El panel quitado deja de listarse en la pestaña Paneles, sus logs se conservan y la purga diaria existente lo borra después. **Sin variables nuevas.** Primero `db push --remote`, después la web (push a `main`, que la publica en la VPS; la pestaña Paneles falla si la columna `removed_at` no existe).
+
+   - `auth_revoke_user_sessions` (cambiar contraseña sin correo): archivo `20261221053325_auth_revoke_user_sessions.sql`. Crea `public.auth_revoke_user_sessions` (solo `service_role`), que borra las sesiones de un usuario; la usa la web tras poner la contraseña nueva. **Sin variables nuevas.** Primero `db push --remote`, después la web (push a `main`, que la publica en la VPS; sin la función, el cambio de contraseña falla al cerrar sesiones).
 
    Todas van con pruebas pgTAP (`npm run test:db`).
 

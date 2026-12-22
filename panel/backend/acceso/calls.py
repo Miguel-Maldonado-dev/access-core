@@ -12,9 +12,10 @@ from typing import Callable, Dict, FrozenSet, List, Optional, Union
 from .access import METHOD_CALL, permission_allows
 from .constants import (
     CALL_LIMIT_PER_MINUTE, OUTPUT_COUNT, REASON_ALLOWED, REASON_CALL_LIMIT, REASON_NO_OUTPUT,
-    REASON_NO_PERMISSION, REASON_UART_ERROR, REASON_UNKNOWN_PHONE, SOURCE_CALL,
+    REASON_NO_PERMISSION, REASON_NO_PRESENCE, REASON_UART_ERROR, REASON_UNKNOWN_PHONE, SOURCE_CALL,
 )
 from .db import connect
+from .inputs import InputMonitor, presence_blocks
 from .logs import HolderRef, append_log
 from .phones import normalize_phone
 
@@ -91,8 +92,10 @@ class CallAuthorizer:
     def __init__(self, db_path: Union[str, Path], opener: Callable[[int, int], Optional[bool]],
                  max_entries: int, wall: Callable[[], float] = time.time,
                  now: Callable[[], datetime] = datetime.now,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 input_monitor: Optional[InputMonitor] = None) -> None:
         self._db_path = db_path
+        self._input_monitor = input_monitor
         self._opener = opener
         self._max_entries = max_entries
         self._wall = wall
@@ -175,6 +178,8 @@ class CallAuthorizer:
             elif lookup.holder is None or not permission_allows(
                     conn, lookup.holder.holder_id, output, METHOD_CALL, None, self._now()):
                 reason = REASON_NO_PERMISSION
+            elif presence_blocks(self._input_monitor, conn, output, self._clock()):
+                reason = REASON_NO_PRESENCE
             else:
                 sent = self._opener(output, row["duration_ms"])
                 if sent is None:

@@ -204,3 +204,27 @@ def test_code_up_to_24_bits_unchanged(conn, host):
     add_card(conn, LOW24, host)
     assert read(conn, 0, code=LOW24).allowed
     assert read(conn, 0, code=LOW24 + 1).reason == 1
+
+
+# --- sensor de presencia (motivo 18) ---
+
+from acceso.inputs import InputMonitor, InputSetting, save_input_setting  # noqa: E402
+from acceso.protocol import InputState  # noqa: E402
+
+
+@pytest.mark.parametrize("presence,expected", [(False, 18), (True, 0)])
+def test_qr_presence(conn, host, presence, expected):
+    add_qr(conn, host)
+    save_input_setting(conn, InputSetting(1, "sensor", 3000, 0, 200))
+    mon = InputMonitor()
+    mon.update(InputState(1, presence), 50.0)
+    mon.mark_confirmed(1, True)
+    sender = Sender()
+    out = handle_event(conn, CardRead(0, CODE), sender, now=NOW, max_entries=1000,
+                       input_monitor=mon, clock=lambda: 52.0)
+    assert out.reason == expected
+    if expected == 18:
+        assert uses(conn) == [] and sender.sent == []
+        assert (last_log(conn)["allowed"], last_log(conn)["reason"], last_log(conn)["source"]) == (0, 18, 7)
+    else:
+        assert [tuple(r) for r in uses(conn)] == [(1,)]

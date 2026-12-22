@@ -431,3 +431,87 @@ def test_permission_allows_call_requires_allow_call(conn):
     conn.execute("UPDATE permissions SET allow_call = 1 WHERE permission_id = 0")
     assert permission_allows(conn, holder_id, 0, METHOD_CALL, None, NOW)
     assert not permission_allows(conn, holder_id, 1, METHOD_CALL, None, NOW)
+
+
+# --- sensor de presencia (motivo 18) ---
+
+from acceso.inputs import InputMonitor, InputSetting, save_input_setting  # noqa: E402
+from acceso.protocol import InputState  # noqa: E402
+
+
+def presence_monitor(conn, output_id, presence):
+    save_input_setting(conn, InputSetting(0, "sensor", 3000, output_id, 200))
+    mon = InputMonitor()
+    mon.mark_confirmed(0, True)
+    if presence is not None:
+        mon.update(InputState(0, presence), 100.0)
+    return mon
+
+
+def run_sensor(conn, event, mon, sender):
+    return handle_event(conn, event, sender, now=NOW, max_entries=1000, input_monitor=mon,
+                        clock=lambda: 103.0)
+
+
+@pytest.mark.parametrize("presence", [False, None])
+def test_card_without_presence_is_18(conn, presence):
+    add_card(conn, 111, add_holder(conn))
+    sender = Sender()
+    outcome = run_sensor(conn, CardRead(0, 111), presence_monitor(conn, 0, presence), sender)
+    assert (outcome.allowed, outcome.reason, outcome.command) == (False, 18, None)
+    assert sender.sent == []
+    row = last_log(conn)
+    assert row["log_id"] == outcome.log_id
+    assert (row["allowed"], row["reason"], row["output_id"]) == (0, 18, 0)
+
+
+def test_card_with_presence_opens(conn):
+    add_card(conn, 111, add_holder(conn))
+    sender = Sender()
+    outcome = run_sensor(conn, CardRead(0, 111), presence_monitor(conn, 0, True), sender)
+    assert outcome.allowed and sender.sent == [build_relay_command(0, 3000)]
+
+
+def test_stale_presence_is_18(conn):
+    add_card(conn, 111, add_holder(conn))
+    mon = presence_monitor(conn, 0, True)
+    outcome = handle_event(conn, CardRead(0, 111), Sender(), now=NOW, max_entries=1000,
+                           input_monitor=mon, clock=lambda: 116.0)
+    assert outcome.reason == 18
+
+
+def test_sensor_on_other_output_does_not_block(conn):
+    add_card(conn, 111, add_holder(conn))
+    outcome = run_sensor(conn, CardRead(0, 111), presence_monitor(conn, 3, False), Sender())
+    assert outcome.allowed
+
+
+def test_pin_without_presence_is_18(conn):
+    add_holder(conn, pin="123456")
+    set_permission(conn, 0, output_mask=15, pin_reader_mask=15)
+    sender = Sender()
+    outcome = run_sensor(conn, PinRead(0, "123456"), presence_monitor(conn, 0, False), sender)
+    assert outcome.reason == 18 and sender.sent == []
+    row = last_log(conn)
+    assert (row["allowed"], row["reason"], row["code"]) == (0, 18, None)
+
+
+def test_pin_with_presence_opens(conn):
+    add_holder(conn, pin="123456")
+    set_permission(conn, 0, output_mask=15, pin_reader_mask=15)
+    outcome = run_sensor(conn, PinRead(0, "123456"), presence_monitor(conn, 0, True), Sender())
+    assert outcome.allowed
+
+
+def test_rf_without_presence_is_18(conn):
+    add_control(conn, add_holder(conn), [(500, 0)])
+    sender = Sender()
+    outcome = run_sensor(conn, RfRead(500), presence_monitor(conn, 0, False), sender)
+    assert outcome.reason == 18 and sender.sent == []
+    assert (last_log(conn)["allowed"], last_log(conn)["reason"]) == (0, 18)
+
+
+def test_rf_with_presence_opens(conn):
+    add_control(conn, add_holder(conn), [(500, 0)])
+    outcome = run_sensor(conn, RfRead(500), presence_monitor(conn, 0, True), Sender())
+    assert outcome.allowed

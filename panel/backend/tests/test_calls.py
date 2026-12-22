@@ -224,3 +224,26 @@ def test_load_call_settings(conn):
     conn.execute("UPDATE call_settings SET enabled=1, mode='menu', menu_mask=5, default_output=2,"
                  " call_limit_per_minute=7")
     assert load_call_settings(conn) == CallSettings(True, "menu", 0, 5, 2, 7)
+
+
+# --- sensor de presencia (motivo 18) ---
+
+from acceso.inputs import InputMonitor, InputSetting, save_input_setting  # noqa: E402
+from acceso.protocol import InputState  # noqa: E402
+
+
+@pytest.mark.parametrize("output,key", [(0, None), (1, 2)])  # "Una salida" y "Varias salidas"
+def test_open_without_presence_is_18(conn, tmp_path, opener, clock, now, authz, output, key):
+    save_input_setting(conn, InputSetting(0, "sensor", 3000, output, 200))
+    mon = InputMonitor()
+    mon.update(InputState(0, False), clock.now)
+    mon.mark_confirmed(0, True)
+    a = CallAuthorizer(tmp_path / "test.sqlite", opener, 1000, wall=lambda: 1700000000.7,
+                       now=lambda: now[0], clock=clock, input_monitor=mon)
+    assert a.open(a.identify(KNOWN), output, key) == 18
+    assert opener.calls == []
+    log = last_log(conn)
+    assert (log["source"], log["allowed"], log["reason"], log["output_id"], log["device_id"]) == (
+        6, 0, 18, output, key)
+    mon.update(InputState(0, True), clock.now)
+    assert a.open(a.identify(KNOWN), output, key) == REASON_ALLOWED and len(opener.calls) == 1

@@ -19,6 +19,7 @@ const REASONS: Record<number, string> = {
   15: "QR fuera de vigencia",
   16: "QR ya usado en este lector",
   17: "Método no permitido en este lector",
+  18: "Sin presencia en el sensor",
 };
 
 const SOURCES: Record<number, string> = {

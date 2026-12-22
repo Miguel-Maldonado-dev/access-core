@@ -26,7 +26,7 @@ Control de acceso para fraccionamientos:
 | `firmware/Firmware-Control-Acceso/` | Firmware (Arduino Uno). Librería rc-switch 2.6.4; `Wiegand34` va junto al sketch |
 | `panel/` | Software de la placa: daemon UART + web local. Ver `panel/README.md` |
 | `tools/tkinter/` | Administrador y simulador Tkinter (anteriores al panel web) |
-| `docs/protocolo/` | Protocolo UART v2.2 |
+| `docs/protocolo/` | Protocolo UART v2.3 |
 | `docs/superpowers/` | Diseños y planes |
 | `cloud/` | (aún no existe) plataforma en la nube |
 
@@ -34,7 +34,7 @@ Control de acceso para fraccionamientos:
 
 - **D2 (INT0):** receptor RF 433 MHz (RCSwitch), con filtro de repetición de 3 s.
 - **Lectores Wiegand 1–4 (D0/D1):** D3/D4, D5/D6, D7/D8 y D9/D10.
-- **D11 y D12:** botones de salida con pull-up interno. Al leer LOW abren directamente el relevador 1 o 2 y avisan con `0x12`.
+- **D11 y D12 (entradas IN1/IN2):** configurables desde la EEPROM como botón de salida (pulso y antirrebote ajustables; por omisión botón, 3000 ms y 50 ms; pull-up interno, al leer LOW abren la salida fija y avisan con `0x12`) o como sensor de presencia (LOW = presencia, reportada con `0x14`) que condiciona una salida (tarjeta, PIN, QR, RF, remota y llamada; "Probar" no). Sin `0x14` en 15 s el estado caduca a "sin presencia".
 - **Relevadores 1–4:** A0–A3 (PC0–PC3) a través de un **ULN2803**, así que se activan en **HIGH**.
 - **Libres:** D13, A4 y A5.
 - **SIM808 (apertura por llamada):** módulo GSM conectado a la SBC, no al ATmega (`GSM_PORT`, 9600 baudios; vacía = apagado). Fuente propia de 3.4–4.4 V con picos de 2 A y capacitor ≥ 1000 µF, tierra común con la SBC y conversión de nivel si su tarjeta no la trae. Raspberry Pi: adaptador USB con enlace fijo `/dev/sim808` (`install.sh --sim808-usb VID:PID` instala la regla udev `99-sim808.rules`); Orange Pi PC: `/dev/ttyS1` o `/dev/ttyS2` con el overlay `uart1`/`uart2` (a mano).
@@ -44,7 +44,7 @@ Control de acceso para fraccionamientos:
   - Orange Pi PC: UART3, `/dev/ttyS3` (overlay `uart3`).
 - Las soldaduras SMD del micro ya fallaron una vez. `firmware/Prueba_Relevadores` sirve para revisar los relevadores.
 
-## Protocolo UART v2.2
+## Protocolo UART v2.3
 
 Formato: `AA CMD … CS 55`, donde `CS` es el XOR de los bytes de CMD hasta el último dato. Documento completo: `docs/protocolo/protocolo_uart_panel_control_acceso_v2.md`.
 
@@ -55,6 +55,10 @@ Formato: `AA CMD … CS 55`, donde `CS` es el XOR de los bytes de CMD hasta el �
 | `0x12` botón | ATmega → controlador | `AA 12 BB CS 55` |
 | `0x13` PIN | ATmega → controlador | `AA 13 RR LL D1..D6 CS 55` (`#` envía, `*` borra, máximo 6 dígitos, 10 s de inactividad) |
 | `0x20` relevador | controlador → ATmega | `AA 20 RR T1 T2 CS 55` |
+| `0x14` entrada | ATmega → controlador | `AA 14 II SS CS 55` (`SS` 1 = presencia/LOW, 0 = libre; en cada cambio y cada 5 s) |
+| `0x21` config. entrada | controlador → ATmega | `AA 21 II MM RR T1 T2 D1 D2 CS 55` (`MM` 0 botón, 1 sensor; `RR` salida 0–3; `T` pulso 100–65000 ms; `D` antirrebote 20–2000 ms) |
+| `0x22` confirmación | ATmega → controlador | `AA 22 II MM RR T1 T2 D1 D2 CS 55` (eco de lo guardado en EEPROM) |
+| `0x23` leer entrada | controlador → ATmega | `AA 23 II CS 55` |
 
 En `0x10`, una lectura de 34 bits lleva los 32 bits de datos completos (`Wiegand34::getCode32()`); la de 26 bits, `(facility << 16) | tarjeta`. El daemon busca QR → tarjeta con el código completo → tarjeta con los 24 bits bajos (número impreso).
 
@@ -68,7 +72,7 @@ Un cambio al protocolo toca el firmware, el documento y el daemon (`panel/backen
   - el daemon es el único dueño del puerto serie y atiende un **socket Unix** (`/run/acceso/daemon.sock`, variable `DAEMON_SOCKET`, modo 0600; `RuntimeDirectory=acceso` en `acceso-daemon.service`): por ahí la web (`POST /api/outputs/{id}/test`, botón "Probar") y el agente piden probar una salida; orígenes de log 4 = "Remota", 5 = "Prueba", 6 = "Llamada" y 7 = "QR";
   - el daemon atiende además el SIM808 (hilo `gsm`, operación `gsm_status` del socket) si `GSM_PORT` tiene valor **y** el módulo está activado en `call_settings`;
   - configuración en `/etc/acceso/acceso.env`; credenciales de la nube en `/etc/acceso/cloud.env` (0600, `acceso:acceso`).
-- **Esquema v9** (v8 + `qr_codes`, `qr_uses` solo local, `qr_settings` y `permissions.qr_reader_mask`; los QR nacen sin lectores habilitados): `qr_codes` (anfitrión `holder_id`, código decimal que empieza con el dígito de QR, `valid_from`/`valid_until` en UTC, `max_uses` 1–100), `qr_uses` (usos por QR y lector; no se sincroniza), `qr_settings` (una fila: `digit` 1–9, 9 por omisión; `max_active` 1–100000, 1000 por omisión). Resto del esquema, de v8: (v7 + `phones`, `call_settings` y `permissions.allow_call`, apertura por llamada apagada por omisión; v7 añadió `permissions.allow_remote`): `holders` (persona o domicilio, PIN único de 4–6 dígitos), `cards`, `controls`, `control_buttons`, `permissions` (`output_mask`, `card_reader_mask`, `pin_reader_mask`, `allow_rf`, `allow_remote`, `allow_call`, días y horario), `holder_permissions`, `outputs` (con `alias`), `phones` (10 dígitos, número único), `call_settings` (una fila: `enabled`, `mode` `single`/`menu`, `output_id`, `menu_mask`, `default_output`, `call_limit_per_minute` 1–20) y `access_logs`. Las tablas replicadas llevan `uuid`, `updated_at` y `origin`; `sync_outbox` (con triggers y la guarda `sync_guard`) y `sync_state` sirven a la sincronización.
+- **Esquema v10** (v9 + `input_settings`, solo local, sin sincronizar) · **Esquema v9** (v8 + `qr_codes`, `qr_uses` solo local, `qr_settings` y `permissions.qr_reader_mask`; los QR nacen sin lectores habilitados): `qr_codes` (anfitrión `holder_id`, código decimal que empieza con el dígito de QR, `valid_from`/`valid_until` en UTC, `max_uses` 1–100), `qr_uses` (usos por QR y lector; no se sincroniza), `qr_settings` (una fila: `digit` 1–9, 9 por omisión; `max_active` 1–100000, 1000 por omisión). Resto del esquema, de v8: (v7 + `phones`, `call_settings` y `permissions.allow_call`, apertura por llamada apagada por omisión; v7 añadió `permissions.allow_remote`): `holders` (persona o domicilio, PIN único de 4–6 dígitos), `cards`, `controls`, `control_buttons`, `permissions` (`output_mask`, `card_reader_mask`, `pin_reader_mask`, `allow_rf`, `allow_remote`, `allow_call`, días y horario), `holder_permissions`, `outputs` (con `alias`), `phones` (10 dígitos, número único), `call_settings` (una fila: `enabled`, `mode` `single`/`menu`, `output_id`, `menu_mask`, `default_output`, `call_limit_per_minute` 1–20) y `access_logs`. Las tablas replicadas llevan `uuid`, `updated_at` y `origin`; `sync_outbox` (con triggers y la guarda `sync_guard`) y `sync_state` sirven a la sincronización.
 - **Migraciones:** `acceso/migrate.py`, con bloqueo de archivo, una transacción y respaldo atómico en modo 0600 (máximo 3 copias).
 - **Frontend (`panel/frontend`):** Next.js con exportación estática que sirve el backend; pruebas con Vitest.
 - **Pruebas:**
@@ -84,7 +88,7 @@ Un cambio al protocolo toca el firmware, el documento y el daemon (`panel/backen
 
 - Los códigos de tarjeta y RF se muestran **en decimal**.
 - **El PIN nunca aparece en logs ni en el journal:** los logs de PIN llevan `code = NULL`. Las listas exponen `has_pin`, no el PIN.
-- **Motivos de log:** 11 = "Titular desconocido" (apertura remota de un titular que no existe); 12 = "Teléfono desconocido"; 13 = "Límite de llamadas"; 14 = "QR desconocido"; 15 = "QR fuera de vigencia"; 16 = "QR ya usado en este lector"; 17 = "Método no permitido en este lector" (una tarjeta en un lector sin la casilla Tarjeta registra 17 (antes 3); un PIN sin permiso sigue registrando 9).
+- **Motivos de log:** 11 = "Titular desconocido" (apertura remota de un titular que no existe); 12 = "Teléfono desconocido"; 13 = "Límite de llamadas"; 14 = "QR desconocido"; 15 = "QR fuera de vigencia"; 16 = "QR ya usado en este lector"; 17 = "Método no permitido en este lector" (una tarjeta en un lector sin la casilla Tarjeta registra 17 (antes 3); un PIN sin permiso sigue registrando 9). 18 = "Sin presencia en el sensor" (el sensor condiciona la salida; no gasta usos de QR).
 - **Logs:** el motivo 5 (control RF desconocido) **ya no se registra** (solo lo ve "Escuchar"). Panel y nube guardan los logs **30 días**: el panel y un trabajo `pg_cron` (`access-logs-retention`) borran los más viejos, y la nube descarta al entrar los del motivo 5, los anteriores a la última purga y los de más de 30 días (los paneles necesitan NTP).
 - **Bloqueo de PIN:** 5 fallos en 5 minutos bloquean ese lector durante 5 minutos (motivo 10).
 - **Tabla de permisos:** abrevia `S1–S4` (salidas) y `L1–L4` (lectores).
@@ -130,6 +134,7 @@ Un cambio al protocolo toca el firmware, el documento y el daemon (`panel/backen
     - **riesgos:** el QR se puede fotografiar y compartir (abre para quien lo presente dentro de su vigencia y usos; usar vigencias cortas); la vigencia depende del reloj del panel (NTP);
   - **Quitar panel revocado** (diseño `docs/superpowers/specs/2026-12-15-quitar-panel-revocado-design.md`, plan `docs/superpowers/plans/2026-12-15-quitar-panel-revocado.md`), implementado en `develop` sin confirmar: botón "Quitar" (solo admin) en los paneles revocados de la pestaña Paneles; `panels.removed_at`, RPC `remove_revoked_panel` y migración `20261215230345_remove_revoked_panel.sql`; los logs se conservan hasta la purga diaria. Primero `db push`, después la web;
   - **IP de la VPN del panel** (diseño `docs/superpowers/specs/2026-12-21-ip-vpn-panel-design.md`, plan `docs/superpowers/plans/2026-12-21-ip-vpn-panel.md`), en `develop` sin confirmar: el agente manda `X-Acc-Vpn-Ip` (IPv4 de `wg0`, o `-` sin VPN), la nube la guarda en `panels.vpn_ip` (migración `20261221074015_panel_vpn_ip.sql`) y solo el admin la ve en Paneles; cualquier orden de despliegue;
+  - **Entradas IN1/IN2: botón o sensor** (diseño `docs/superpowers/specs/2026-12-21-entradas-boton-sensor-design.md`, plan `docs/superpowers/plans/2026-12-21-entradas-boton-sensor.md`), en `develop` sin confirmar: protocolo v2.3, esquema v10 y motivo 18 (también en la apertura remota de la nube); **reprogramar el ATmega y después instalar el paquete v10**;
   - **Siguiente paso:** etapa 2B (webhooks).
 - **Desarrollo de la nube en la Mac:** Supabase local (`cd cloud && npx supabase start`), `cloud/.env.local` (ignorado). Si la web del panel ocupa el puerto 3000, la nube arranca en el 3001. El agente del panel se prueba con `CLOUD_URL=http://localhost:3001 MQTT_URL= CLOUD_CREDENTIALS_PATH=data/cloud.env .venv/bin/python -m acceso.cloud` desde `panel/backend`.
 - **Python en la placa:** `constraints.txt` fija `anyio` 4.15.1, que pide Python ≥ 3.10; confirmar la versión de la placa antes de instalar.

@@ -32,11 +32,8 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-screen md:grid-cols-[1fr_28rem]">
       <section className="hidden flex-col justify-between bg-ink p-12 text-white md:flex">
-        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
-          <rect x="6" y="6" width="44" height="44" rx="6" stroke="#5fd1b8" strokeWidth="3" />
-          <circle cx="28" cy="28" r="7" fill="#5fd1b8" />
-          <path d="M28 35v9" stroke="#5fd1b8" strokeWidth="3" strokeLinecap="round" />
-        </svg>
+        {/* eslint-disable-next-line @next/next/no-img-element -- exportación estática */}
+        <img src="/accesscore-logo.png" alt="AccessCore" width={220} height={160} />
         <div>
           <h1 className="text-5xl font-semibold tracking-tight">Control de acceso</h1>
           <p className="mt-4 max-w-md text-lg text-white/70">

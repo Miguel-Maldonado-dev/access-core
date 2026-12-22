@@ -21,8 +21,8 @@ def holder(conn):
 
 
 def test_v9_tables(conn):
-    assert SCHEMA_VERSION == 9
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert SCHEMA_VERSION == 10
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
     assert REPLICATED_TABLES[-1] == "qr_codes"
     assert tuple(conn.execute("SELECT digit, max_active FROM qr_settings WHERE id=1").fetchone()) == (9, 1000)
     cols = [r[1] for r in conn.execute("PRAGMA table_info(permissions)")]

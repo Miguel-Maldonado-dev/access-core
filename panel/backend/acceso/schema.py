@@ -3,6 +3,7 @@ import uuid
 
 from .constants import REPLICATED_TABLES, SCHEMA_VERSION
 from .db import now_ms
+from .inputs import DEFAULT_INPUT_ROWS_SQL, INPUT_SETTINGS_SQL
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS holders (holder_id INTEGER PRIMARY KEY,
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS qr_settings (id INTEGER PRIMARY KEY CHECK(id = 1),
   digit INTEGER NOT NULL DEFAULT 9 CHECK(digit BETWEEN 1 AND 9),
   max_active INTEGER NOT NULL DEFAULT 1000 CHECK(max_active BETWEEN 1 AND 100000),
   uuid TEXT, updated_at INTEGER, origin TEXT);
+""" + INPUT_SETTINGS_SQL + """;
 CREATE TABLE IF NOT EXISTS access_logs (log_id INTEGER PRIMARY KEY AUTOINCREMENT,
   timestamp INTEGER NOT NULL, allowed INTEGER NOT NULL, source INTEGER NOT NULL,
   holder_id INTEGER REFERENCES holders(holder_id) ON DELETE SET NULL, holder_name TEXT, holder_kind TEXT,
@@ -156,6 +158,7 @@ def create_schema(conn: sqlite3.Connection) -> None:
         conn.execute("INSERT OR IGNORE INTO call_settings(id, uuid, updated_at) VALUES (1, ?, ?)",
                      (str(uuid.uuid4()), stamp))
         conn.execute("INSERT OR IGNORE INTO qr_settings(id) VALUES (1)")
+        conn.execute(DEFAULT_INPUT_ROWS_SQL)
         for statement in TRIGGER_STATEMENTS:
             conn.execute(statement)
         conn.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)

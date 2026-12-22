@@ -10,11 +10,12 @@ from typing import Callable, Dict, List, Optional, Tuple
 from .constants import (
     EXIT_BUTTON_OUTPUTS, PIN_FAILURE_WINDOW_S, PIN_LOCKOUT_S, PIN_MAX_FAILURES, QR_DEBOUNCE_S, REASON_ALLOWED,
     REASON_BUTTON_NO_OUTPUT, REASON_EXIT_BUTTON, REASON_METHOD_NOT_ALLOWED,
-    REASON_NO_OUTPUT, REASON_NO_PERMISSION, REASON_PIN_LOCKED, REASON_PIN_NOT_ALLOWED, REASON_QR_EXPIRED,
+    REASON_NO_OUTPUT, REASON_NO_PERMISSION, REASON_NO_PRESENCE, REASON_PIN_LOCKED, REASON_PIN_NOT_ALLOWED, REASON_QR_EXPIRED,
     REASON_QR_UNKNOWN, REASON_QR_USED, REASON_UART_ERROR,
     REASON_UNKNOWN_CARD, REASON_UNKNOWN_CONTROL, REASON_UNKNOWN_PIN, SOURCE_CARD,
     SOURCE_EXIT_BUTTON, SOURCE_PIN, SOURCE_QR, SOURCE_RF,
 )
+from .inputs import InputMonitor, presence_blocks
 from .logs import HolderRef, append_log
 from .qr import get_qr_settings, looks_like_qr
 from .protocol import CardRead, Event, ExitButton, PinRead, RfRead, build_relay_command
@@ -296,6 +297,7 @@ def handle_event(conn: sqlite3.Connection, event: Event, send: Callable[[bytes],
                  pin_lockout: Optional[PinLockout] = None,
                  rf_listener: Optional[RfListener] = None,
                  qr_debounce: Optional[QrDebounce] = None,
+                 input_monitor: Optional[InputMonitor] = None,
                  clock: Callable[[], float] = time.monotonic) -> AccessOutcome:
     now = now or datetime.now()
     timestamp = int(now.timestamp())
@@ -348,7 +350,9 @@ def handle_event(conn: sqlite3.Connection, event: Event, send: Callable[[bytes],
         source, device_id, code = SOURCE_RF, decision.button, event.code
 
     reason, command = decision.reason, None
-    if decision.allowed:
+    if decision.allowed and presence_blocks(input_monitor, conn, decision.output.output_id, clock()):
+        reason = REASON_NO_PRESENCE  # sensor sin presencia: no abre ni gasta usos de QR
+    elif decision.allowed:
         try:
             command = build_relay_command(decision.output.output_id, decision.output.duration_ms)
             send(command)

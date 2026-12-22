@@ -14,9 +14,10 @@ from typing import Any, Callable, Dict, Optional, Union
 from .access import METHOD_REMOTE, permission_allows
 from .constants import (
     OUTPUT_COUNT, REASON_ALLOWED, REASON_NO_OUTPUT, REASON_NO_PERMISSION, REASON_UART_ERROR,
-    REASON_UNKNOWN_HOLDER, SOURCE_REMOTE, SOURCE_TEST,
+    REASON_NO_PRESENCE, REASON_UNKNOWN_HOLDER, SOURCE_REMOTE, SOURCE_TEST,
 )
 from .db import connect
+from .inputs import InputMonitor, presence_blocks
 from .logs import HolderRef, append_log
 from .protocol import build_relay_command
 
@@ -35,6 +36,7 @@ REMOTE_DETAILS = {
     REASON_NO_OUTPUT: "La salida no existe o está deshabilitada",
     REASON_NO_PERMISSION: "Sin permiso de apertura remota",
     REASON_UART_ERROR: "No se pudo enviar la orden al relevador.",
+    REASON_NO_PRESENCE: "Sin presencia en el sensor",
 }  # type: Dict[int, str]
 REMOTE_BUSY = {"ok": False, "reason": REASON_ALLOWED, "detail": "La salida ya está en uso"}
 
@@ -94,8 +96,10 @@ class OutputTester:
     def __init__(self, db_path: Union[str, Path], relay: RelayLink, max_entries: int,
                  clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time,
-                 now: Callable[[], datetime] = datetime.now) -> None:
+                 now: Callable[[], datetime] = datetime.now,
+                 input_monitor: Optional[InputMonitor] = None) -> None:
         self._db_path = db_path
+        self._input_monitor = input_monitor
         self._relay = relay
         self._max_entries = max_entries
         self._clock = clock
@@ -143,6 +147,8 @@ class OutputTester:
                 elif not permission_allows(conn, holder.holder_id, output, METHOD_REMOTE, None,
                                            self._now()):
                     reason = REASON_NO_PERMISSION
+                elif presence_blocks(self._input_monitor, conn, output, self._clock()):
+                    reason = REASON_NO_PRESENCE
                 else:
                     sent = self.send_if_free(output, out["duration_ms"])
                     if sent is None:

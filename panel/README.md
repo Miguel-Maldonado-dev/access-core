@@ -218,6 +218,17 @@ Accesos temporales para visitas y paquetería, con un lector **ZK-QR-500** conec
 4. Muéstralo otra vez en el mismo lector: se rechaza con "QR ya usado en este lector" (16). Con un QR vencido: "QR fuera de vigencia" (15). Con un QR inventado del mismo formato: "QR desconocido" (14).
 5. Quita **Tarjeta** de ese lector y pasa una tarjeta: se rechaza con el motivo 17.
 
+## Entradas IN1/IN2: prueba manual del firmware
+
+El firmware v2.3 (protocolo `0x14`, `0x21`, `0x22`, `0x23`) guarda en la EEPROM la configuración de cada entrada. Sin configuración, IN1 e IN2 son botones (IN1 → S1, IN2 → S2, 3000 ms, antirrebote de 50 ms). Para probar sin el daemon, detén `acceso-daemon` (o en la Mac usa un monitor serie que envíe hexadecimal, 115200 8N1) y manda las tramas a mano:
+
+1. **Por omisión:** con la EEPROM borrada o un firmware recién cargado, presiona IN1: S1 abre 3 s y llega `AA 12 00 12 55`. Manda `AA 23 00 23 55`: responde `AA 22 00 00 00 0B B8 00 32 A3 55`.
+2. **Duración configurada:** manda a IN1 botón, S1, 1000 ms y 50 ms: `AA 21 00 00 00 03 E8 00 32 F8 55`. Responde con el mismo cuerpo y `CMD = 22` (`AA 22 00 00 00 03 E8 00 32 FB 55`). Presiona IN1: S1 abre solo ~1 s.
+3. **Modo sensor:** manda IN2 sensor, S1, 3000 ms y 200 ms: `AA 21 01 01 00 0B B8 00 C8 5A 55`. Responde `AA 22 01 01 00 0B B8 00 C8 59 55` y enseguida su `0x14`. Cierra el contacto de IN2 a GND: llega `AA 14 01 01 14 55` y **ningún relevador se activa ni llega `0x12`**. Ábrelo: `AA 14 01 00 15 55`. Sin tocarlo, se repite el `0x14` cada 5 s.
+4. **Tramas inválidas:** `AA 21 02 …` (`II = 2`), `MM = 5` o un checksum incorrecto no reciben respuesta ni cambian nada (confírmalo con `AA 23 01 22 55`).
+5. **Sobrevive al reinicio:** quita la energía o pulsa reset. Al arrancar, IN2 manda su `0x14` sin que se lo pidan; `AA 23 00 23 55` y `AA 23 01 22 55` devuelven la configuración de los pasos 2 y 3.
+6. **Restablecer:** vuelve a mandar los valores por omisión (`AA 21 00 00 00 0B B8 00 32 A0 55` y `AA 21 01 00 01 0B B8 00 32 A0 55`).
+
 ## Servicio `acceso-cloud` (plataforma en la nube)
 
 `acceso-cloud` es un servicio systemd aparte, que `install.sh` instala y arranca junto con `acceso-daemon` y `acceso-web`. Sincroniza la base del panel con la plataforma en la nube (`cloud/` del repositorio): se registra, se vincula a una instalación, sube los cambios que haces en el panel, baja los que se hacen en la nube y sube los logs de acceso. Escucha avisos por MQTT para sincronizar al instante y, si el broker no responde, sigue sincronizando por HTTPS cada 5 minutos. **El panel nunca depende de la nube para abrir**: el daemon y la autorización local no cambian, y con `acceso-cloud` detenido o sin internet todo funciona igual.
@@ -285,3 +296,7 @@ timedatectl                        # zona America/Mexico_City y reloj sincroniza
 - [ ] 10. Salidas → **Probar**: el relevador abre y el log aparece con el origen "Prueba".
 - [ ] 11. Si hay SIM808: la prueba manual de "Apertura por llamada" (CLIP, `ATH`, `ATA`, DTMF) y una llamada real que abre con el origen "Llamada".
 - [ ] 12. Si hay ZK-QR-500: la prueba manual de "Códigos QR" (abre con el origen "QR", segunda lectura rechazada) con el reloj sincronizado.
+
+## Entradas: reversión a v9
+
+Para volver del esquema v10 al v9, restaura `access_control_backup_v9.sqlite` (la migración lo crea antes de actualizar). `input_settings` es solo local y no se sincroniza con la nube.

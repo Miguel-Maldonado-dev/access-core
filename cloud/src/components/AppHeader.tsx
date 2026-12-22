@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOut } from "@/app/(auth)/actions";
-import BrandMark from "@/components/BrandMark";
+import Image from "next/image";
 import NavLinks, { type NavItem } from "@/components/NavLinks";
 import type { Viewer } from "@/lib/auth/viewer";
 
@@ -16,8 +16,7 @@ export default function AppHeader({ viewer }: { viewer: Viewer }) {
     <header className="bg-ink text-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 pt-2 md:px-6">
         <Link href="/" className="flex items-center gap-2.5 py-2 text-lg font-semibold tracking-tight">
-          <BrandMark />
-          Access Core
+          <Image src="/accesscore-logo-h.png" alt="AccessCore" width={152} height={28} unoptimized priority />
         </Link>
         <div className="order-last w-full md:order-none md:w-auto md:flex-1">
           <NavLinks items={items} label="Principal" variant="header" />

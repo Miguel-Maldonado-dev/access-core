@@ -3,6 +3,8 @@ import pytest
 from acceso.protocol import (
     SOF, EOF_MARKER, CardRead, RfRead, ExitButton, InvalidFrame, PinRead,
     FrameParser, build_relay_command, checksum,
+    InputState, InputConfig, build_input_config_command, build_input_config_query,
+    MODE_BUTTON, MODE_SENSOR,
 )
 
 
@@ -79,3 +81,69 @@ def test_invalid_pin_length_7_is_invalid_frame_and_parser_recovers():
 def test_pin_frame_split_across_reads():
     p = FrameParser(); data = bytes.fromhex("AA1300060102030405061255")
     assert p.feed(data[:5]) == [] and p.feed(data[5:]) == [PinRead(0, "123456")]
+
+
+def test_input_state_frame():
+    assert FrameParser().feed(bytes.fromhex("AA140101145 5".replace(" ", ""))) == [InputState(1, True)]
+    assert FrameParser().feed(frame(0x14, [0, 0])) == [InputState(0, False)]
+
+
+def test_input_state_out_of_range_is_invalid():
+    for payload in ([2, 0], [0, 2]):
+        (r,) = FrameParser().feed(frame(0x14, payload))
+        assert isinstance(r, InvalidFrame)
+
+
+def test_input_config_frame():
+    assert FrameParser().feed(frame(0x22, [0, 1, 2, 0x0B, 0xB8, 0x00, 0xC8])) == [
+        InputConfig(0, MODE_SENSOR, 2, 3000, 200)]
+
+
+@pytest.mark.parametrize("payload", [
+    [2, 0, 0, 0x0B, 0xB8, 0, 0x32],      # entrada
+    [0, 2, 0, 0x0B, 0xB8, 0, 0x32],      # modo
+    [0, 0, 4, 0x0B, 0xB8, 0, 0x32],      # salida
+    [0, 0, 0, 0x00, 0x63, 0, 0x32],      # duración baja
+    [0, 0, 0, 0xFD, 0xE9, 0, 0x32],      # duración alta (65001)
+    [0, 0, 0, 0x0B, 0xB8, 0, 0x13],      # antirrebote bajo
+    [0, 0, 0, 0x0B, 0xB8, 0x07, 0xD1],   # antirrebote alto (2001)
+])
+def test_input_config_out_of_range_is_invalid(payload):
+    (r,) = FrameParser().feed(frame(0x22, payload))
+    assert isinstance(r, InvalidFrame)
+
+
+def test_input_frames_bad_checksum_are_invalid():
+    good = bytearray(frame(0x22, [0, 1, 2, 0x0B, 0xB8, 0, 0xC8]))
+    good[-2] ^= 0xFF
+    (r,) = FrameParser().feed(bytes(good))
+    assert isinstance(r, InvalidFrame) and r.reason == "checksum"
+    st = bytearray(frame(0x14, [1, 1]))
+    st[-2] ^= 0xFF
+    (r,) = FrameParser().feed(bytes(st))
+    assert isinstance(r, InvalidFrame)
+
+
+def test_build_input_config_command():
+    body = bytes([0x21, 1, 0, 1, 0x13, 0x88, 0x00, 0x32])
+    assert build_input_config_command(InputConfig(1, 0, 1, 5000, 50)) == bytes(
+        [0xAA, 0x21, 1, 0, 1, 0x13, 0x88, 0x00, 0x32, checksum(body), 0x55])
+
+
+def test_build_input_config_query():
+    assert build_input_config_query(0) == bytes([0xAA, 0x23, 0, 0x23, 0x55])
+
+
+@pytest.mark.parametrize("cfg", [
+    InputConfig(2, 0, 0, 3000, 50), InputConfig(0, 2, 0, 3000, 50), InputConfig(0, 0, 4, 3000, 50),
+    InputConfig(0, 0, 0, 99, 50), InputConfig(0, 0, 0, 65001, 50),
+    InputConfig(0, 0, 0, 3000, 19), InputConfig(0, 0, 0, 3000, 2001),
+])
+def test_build_input_config_command_rejects_out_of_range(cfg):
+    with pytest.raises(ValueError):
+        build_input_config_command(cfg)
+
+
+def test_build_input_config_query_rejects_bad_input():
+    with pytest.raises(ValueError):
+        build_input_config_query(2)

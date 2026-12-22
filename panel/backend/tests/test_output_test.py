@@ -354,3 +354,32 @@ def test_remote_open_requested_by_de_120_caracteres_se_acepta(conn, tester):
     _, holder_uuid = remote_holder(conn)
     assert tester.handle(remote(holder_uuid, requested_by="x" * 120))["ok"] is True
     assert last_log(conn)["credential_label"] == "x" * 120
+
+
+# --- sensor de presencia (motivo 18) ---
+
+from acceso.inputs import InputMonitor, InputSetting, save_input_setting  # noqa: E402
+
+
+def blocked_tester(conn, tmp_path, relay, clock):
+    save_input_setting(conn, InputSetting(0, "sensor", 3000, 1, 200))
+    mon = InputMonitor()
+    mon.mark_confirmed(0, True)  # sin 0x14: estado desconocido = sin presencia
+    return OutputTester(tmp_path / "test.sqlite", relay, max_entries=1000, clock=clock,
+                        wall=lambda: 1700000000.7, now=lambda: local_now[0], input_monitor=mon)
+
+
+def test_remote_open_sin_presencia_motivo_18(conn, tmp_path, relay, clock, sender):
+    _, holder_uuid = remote_holder(conn)
+    t = blocked_tester(conn, tmp_path, relay, clock)
+    assert t.handle(remote(holder_uuid)) == {"ok": False, "reason": 18,
+                                            "detail": "Sin presencia en el sensor"}
+    assert sender.sent == []
+    row = last_log(conn)
+    assert (row["source"], row["allowed"], row["reason"], row["output_id"]) == (4, 0, 18, 1)
+
+
+def test_test_output_ignora_sensor(conn, tmp_path, relay, clock, sender):
+    t = blocked_tester(conn, tmp_path, relay, clock)
+    assert t.handle({"op": "test_output", "output": 1, "requested_by": "admin"}) == {"ok": True}
+    assert sender.sent == [build_relay_command(1, 3000)]

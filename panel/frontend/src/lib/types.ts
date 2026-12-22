@@ -38,6 +38,16 @@ export interface Output {
   alias: string;
 }
 
+export interface InputSetting {
+  input_id: number;
+  mode: "button" | "sensor";
+  pulse_ms: number;
+  output_id: number | null;
+  debounce_ms: number;
+  state: "presence" | "free" | "unknown";
+  confirmed: boolean;
+}
+
 export interface Card {
   card_code: number;
   holder_id: number;

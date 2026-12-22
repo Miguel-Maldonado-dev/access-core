@@ -20,8 +20,8 @@ def holder(conn):
 
 
 def test_v8_tables(conn):
-    assert SCHEMA_VERSION == 9
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert SCHEMA_VERSION == 10
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
     row = conn.execute("SELECT enabled, mode, output_id, menu_mask, default_output,"
                        " call_limit_per_minute FROM call_settings WHERE id=1").fetchone()
     assert tuple(row) == (0, "single", 0, 0, None, 3)

@@ -122,6 +122,7 @@ describe("etiquetas", () => {
     expect(reasonLabel(15)).toBe("QR fuera de vigencia");
     expect(reasonLabel(16)).toBe("QR ya usado en este lector");
     expect(reasonLabel(17)).toBe("Método no permitido en este lector");
+    expect(reasonLabel(18)).toBe("Sin presencia en el sensor");
     const base = { credential_label: null, control_id: null, device_id: null, reason: 0 };
     expect(mediumLabel({ ...base, source: 7 })).toBe("QR");
     expect(mediumLabel({ ...base, source: 7, credential_label: "Visita", device_id: 1 })).toBe("Visita · L2");

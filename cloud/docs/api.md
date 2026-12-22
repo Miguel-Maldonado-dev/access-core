@@ -263,7 +263,7 @@ No es un alta: responde `200` y el resultado va en `status`:
 | `status` | Cuándo |
 |---|---|
 | `opened` | El panel abrió la salida (`reason` 0) |
-| `denied` | El panel la rechazó: `reason` 2 (salida inexistente o deshabilitada), 3 (sin permiso) u 11 (titular desconocido) |
+| `denied` | El panel la rechazó: `reason` 2 (salida inexistente o deshabilitada), 3 (sin permiso), 11 (titular desconocido) o 18 (sin presencia en el sensor de la salida; `detail` "Sin presencia en el sensor") |
 | `failed` | Otro error del panel, como la salida ya en uso (`reason` 0) o el relevador (`reason` 4) |
 | `timeout` | Sin confirmación en 8 s; `reason` y `detail` son `null` |
 

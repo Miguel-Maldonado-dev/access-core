@@ -1,3 +1,4 @@
+#include <EEPROM.h>
 #include <RCSwitch.h>
 #include "Wiegand34.h"
 
@@ -24,12 +25,28 @@ const uint8_t RELAY_COUNT = 4;
 const uint8_t RELAY_ACTIVE_STATE = HIGH;
 const uint8_t RELAY_INACTIVE_STATE = LOW;
 
-// Exit buttons use the internal pull-ups and are active LOW.
+// Inputs IN1/IN2 use the internal pull-ups and are active LOW. Each one is an
+// exit button or a presence sensor, configured by the controller (0x21) and
+// stored in EEPROM.
 const uint8_t EXIT_BUTTON_1_PIN = 11;
 const uint8_t EXIT_BUTTON_2_PIN = 12;
 const uint8_t EXIT_BUTTON_COUNT = 2;
-const uint32_t EXIT_BUTTON_DEBOUNCE_MS = 50UL;
-const uint16_t EXIT_BUTTON_RELAY_TIME_MS = 3000;
+
+const uint8_t INPUT_MODE_BUTTON = 0;
+const uint8_t INPUT_MODE_SENSOR = 1;
+const uint16_t DEFAULT_PULSE_MS = 3000;
+const uint16_t DEFAULT_DEBOUNCE_MS = 50;
+const uint16_t MIN_PULSE_MS = 100;
+const uint16_t MAX_PULSE_MS = 65000;
+const uint16_t MIN_DEBOUNCE_MS = 20;
+const uint16_t MAX_DEBOUNCE_MS = 2000;
+// A sensor input reports its state on every stable change and periodically.
+const uint32_t SENSOR_REPORT_INTERVAL_MS = 5000UL;
+
+// EEPROM layout: signature followed by one InputConfig per input.
+const uint16_t EEPROM_SIGNATURE = 0xAC01;
+const int EEPROM_SIGNATURE_ADDR = 0;
+const int EEPROM_CONFIG_ADDR = 2;
 
 // While a remote button is held the same code is received continuously; it is
 // reported again only after this interval.
@@ -53,7 +70,17 @@ const uint8_t CMD_CARD_READ = 0x10;
 const uint8_t CMD_RF_READ = 0x11;
 const uint8_t CMD_EXIT_BUTTON = 0x12;
 const uint8_t CMD_PIN_READ = 0x13;
+const uint8_t CMD_INPUT_STATE = 0x14;
 const uint8_t CMD_ACTIVATE_RELAY = 0x20;
+const uint8_t CMD_SET_INPUT_CONFIG = 0x21;
+const uint8_t CMD_INPUT_CONFIG = 0x22;
+const uint8_t CMD_QUERY_INPUT_CONFIG = 0x23;
+
+// Data bytes (between CMD and checksum) of each command received.
+const uint8_t RELAY_DATA_LENGTH = 3;
+const uint8_t SET_INPUT_DATA_LENGTH = 7;
+const uint8_t QUERY_INPUT_DATA_LENGTH = 1;
+const uint8_t RX_MAX_DATA = 7;
 
 const uint8_t READER_1 = 0;
 const uint8_t READER_2 = 1;
@@ -103,34 +130,43 @@ RelayState relays[RELAY_COUNT] = {
   { RELAY_4_PIN, false, 0, 0 }
 };
 
+// Persistent configuration of one input.
+struct InputConfig {
+  uint8_t mode;
+  uint8_t outputId;
+  uint16_t pulseMs;
+  uint16_t debounceMs;
+};
+
+InputConfig inputConfigs[EXIT_BUTTON_COUNT];
+
 struct ExitButtonState {
   uint8_t pin;
-  uint8_t relay;
   uint8_t stableLevel;
   uint8_t lastReading;
   uint32_t lastChangeAt;
+  uint32_t lastReportAt;
 };
 
-// The array index is the ButtonID reported to the controller.
+// The array index is the ButtonID / InputID reported to the controller.
 ExitButtonState exitButtons[EXIT_BUTTON_COUNT] = {
-  { EXIT_BUTTON_1_PIN, RELAY_1, HIGH, HIGH, 0 },
-  { EXIT_BUTTON_2_PIN, RELAY_2, HIGH, HIGH, 0 }
+  { EXIT_BUTTON_1_PIN, HIGH, HIGH, 0, 0 },
+  { EXIT_BUTTON_2_PIN, HIGH, HIGH, 0, 0 }
 };
 
 enum RxState {
   RX_WAIT_SOF,
   RX_READ_CMD,
-  RX_READ_RELAY,
-  RX_READ_TIME_MSB,
-  RX_READ_TIME_LSB,
+  RX_READ_DATA,
   RX_READ_CHECKSUM,
   RX_READ_EOF
 };
 
 RxState rxState = RX_WAIT_SOF;
 uint8_t rxCommand = 0;
-uint8_t rxRelay = 0;
-uint16_t rxTime = 0;
+uint8_t rxData[RX_MAX_DATA];
+uint8_t rxExpected = 0;
+uint8_t rxCount = 0;
 uint8_t rxCalculatedChecksum = 0;
 uint8_t rxReceivedChecksum = 0;
 
@@ -148,8 +184,8 @@ uint8_t checksum(const uint8_t *data, uint8_t length) {
 void resetParser() {
   rxState = RX_WAIT_SOF;
   rxCommand = 0;
-  rxRelay = 0;
-  rxTime = 0;
+  rxExpected = 0;
+  rxCount = 0;
   rxCalculatedChecksum = 0;
   rxReceivedChecksum = 0;
 }
@@ -220,6 +256,75 @@ void sendPin(uint8_t reader, const PinEntry &entry) {
   Serial.write(frame, sizeof(frame));
 }
 
+// Sends: SOF, CMD, input id, state (1 = presence, LOW; 0 = free), checksum, EOF.
+void sendInputState(uint8_t input) {
+  uint8_t frame[6];
+
+  frame[0] = SOF;
+  frame[1] = CMD_INPUT_STATE;
+  frame[2] = input;
+  frame[3] = (exitButtons[input].stableLevel == LOW) ? 1 : 0;
+  frame[4] = checksum(&frame[1], 3);
+  frame[5] = EOF_MARKER;
+
+  Serial.write(frame, sizeof(frame));
+  exitButtons[input].lastReportAt = millis();
+}
+
+// Sends: SOF, CMD, input id, mode, output, pulse (MSB first), debounce (MSB
+// first), checksum, EOF.
+void sendInputConfig(uint8_t input) {
+  const InputConfig &config = inputConfigs[input];
+  uint8_t frame[11];
+
+  frame[0] = SOF;
+  frame[1] = CMD_INPUT_CONFIG;
+  frame[2] = input;
+  frame[3] = config.mode;
+  frame[4] = config.outputId;
+  frame[5] = (uint8_t)(config.pulseMs >> 8);
+  frame[6] = (uint8_t)config.pulseMs;
+  frame[7] = (uint8_t)(config.debounceMs >> 8);
+  frame[8] = (uint8_t)config.debounceMs;
+  frame[9] = checksum(&frame[1], 8);
+  frame[10] = EOF_MARKER;
+
+  Serial.write(frame, sizeof(frame));
+}
+
+bool isValidInputConfig(const InputConfig &config) {
+  return config.mode <= INPUT_MODE_SENSOR && config.outputId < RELAY_COUNT &&
+         config.pulseMs >= MIN_PULSE_MS && config.pulseMs <= MAX_PULSE_MS &&
+         config.debounceMs >= MIN_DEBOUNCE_MS && config.debounceMs <= MAX_DEBOUNCE_MS;
+}
+
+// Defaults: both inputs are exit buttons, IN1 -> relay 1 and IN2 -> relay 2.
+void loadInputConfigs() {
+  uint16_t signature = 0;
+  EEPROM.get(EEPROM_SIGNATURE_ADDR, signature);
+
+  for (uint8_t input = 0; input < EXIT_BUTTON_COUNT; input++) {
+    InputConfig config;
+    EEPROM.get(EEPROM_CONFIG_ADDR + input * sizeof(InputConfig), config);
+
+    if (signature != EEPROM_SIGNATURE || !isValidInputConfig(config)) {
+      config.mode = INPUT_MODE_BUTTON;
+      config.outputId = input;
+      config.pulseMs = DEFAULT_PULSE_MS;
+      config.debounceMs = DEFAULT_DEBOUNCE_MS;
+    }
+
+    inputConfigs[input] = config;
+  }
+}
+
+// EEPROM.put() uses EEPROM.update() per byte, which writes only the bytes that
+// differ, so resending an unchanged configuration costs no EEPROM wear.
+void saveInputConfig(uint8_t input) {
+  EEPROM.put(EEPROM_SIGNATURE_ADDR, EEPROM_SIGNATURE);
+  EEPROM.put(EEPROM_CONFIG_ADDR + input * sizeof(InputConfig), inputConfigs[input]);
+}
+
 // Starts or restarts the requested relay timer without blocking other work.
 void activateRelay(uint8_t relay, uint16_t time) {
   if (relay >= RELAY_COUNT) {
@@ -248,9 +353,45 @@ void updateRelays() {
 }
 
 // Executes only a fully received, checksum-validated command frame.
+// Out-of-range values are discarded without a reply.
 void processFrame() {
-  if (rxCommand == CMD_ACTIVATE_RELAY && rxRelay < RELAY_COUNT) {
-    activateRelay(rxRelay, rxTime);
+  if (rxCommand == CMD_ACTIVATE_RELAY) {
+    if (rxData[0] < RELAY_COUNT) {
+      activateRelay(rxData[0], ((uint16_t)rxData[1] << 8) | rxData[2]);
+    }
+  } else if (rxCommand == CMD_SET_INPUT_CONFIG) {
+    uint8_t input = rxData[0];
+    InputConfig config;
+    config.mode = rxData[1];
+    config.outputId = rxData[2];
+    config.pulseMs = ((uint16_t)rxData[3] << 8) | rxData[4];
+    config.debounceMs = ((uint16_t)rxData[5] << 8) | rxData[6];
+
+    if (input >= EXIT_BUTTON_COUNT || !isValidInputConfig(config)) {
+      return;
+    }
+
+    inputConfigs[input] = config;
+    saveInputConfig(input);
+    sendInputConfig(input);
+
+    if (config.mode == INPUT_MODE_SENSOR) {
+      sendInputState(input);
+    }
+  } else if (rxCommand == CMD_QUERY_INPUT_CONFIG) {
+    if (rxData[0] < EXIT_BUTTON_COUNT) {
+      sendInputConfig(rxData[0]);
+    }
+  }
+}
+
+// Number of data bytes of a received command, or 0 if it is not accepted.
+uint8_t dataLengthFor(uint8_t command) {
+  switch (command) {
+    case CMD_ACTIVATE_RELAY: return RELAY_DATA_LENGTH;
+    case CMD_SET_INPUT_CONFIG: return SET_INPUT_DATA_LENGTH;
+    case CMD_QUERY_INPUT_CONFIG: return QUERY_INPUT_DATA_LENGTH;
+    default: return 0;
   }
 }
 
@@ -267,10 +408,12 @@ void processSerial() {
         break;
 
       case RX_READ_CMD:
-        if (byteReceived == CMD_ACTIVATE_RELAY) {
+        if (dataLengthFor(byteReceived) > 0) {
           rxCommand = byteReceived;
+          rxExpected = dataLengthFor(byteReceived);
+          rxCount = 0;
           rxCalculatedChecksum = byteReceived;
-          rxState = RX_READ_RELAY;
+          rxState = RX_READ_DATA;
         } else if (byteReceived == SOF) {
           // An SOF here is a safe re-synchronization point before a command.
           rxState = RX_READ_CMD;
@@ -279,22 +422,12 @@ void processSerial() {
         }
         break;
 
-      case RX_READ_RELAY:
-        rxRelay = byteReceived;
+      case RX_READ_DATA:
+        rxData[rxCount++] = byteReceived;
         rxCalculatedChecksum ^= byteReceived;
-        rxState = RX_READ_TIME_MSB;
-        break;
-
-      case RX_READ_TIME_MSB:
-        rxTime = (uint16_t)byteReceived << 8;
-        rxCalculatedChecksum ^= byteReceived;
-        rxState = RX_READ_TIME_LSB;
-        break;
-
-      case RX_READ_TIME_LSB:
-        rxTime |= byteReceived;
-        rxCalculatedChecksum ^= byteReceived;
-        rxState = RX_READ_CHECKSUM;
+        if (rxCount >= rxExpected) {
+          rxState = RX_READ_CHECKSUM;
+        }
         break;
 
       case RX_READ_CHECKSUM:
@@ -417,27 +550,37 @@ void processRF() {
   }
 }
 
-// A debounced press opens its relay directly, without waiting for the
-// controller, and then reports the event for logging. Holding the button
+// Button mode: a debounced press opens its relay directly, without waiting for
+// the controller, and then reports the event for logging. Holding the button
 // produces a single activation.
+// Sensor mode: never drives a relay nor sends 0x12; every stable change, and
+// every SENSOR_REPORT_INTERVAL_MS, is reported with 0x14.
 void processExitButtons() {
   uint32_t now = millis();
 
   for (uint8_t button = 0; button < EXIT_BUTTON_COUNT; button++) {
     ExitButtonState &state = exitButtons[button];
+    const InputConfig &config = inputConfigs[button];
     uint8_t reading = digitalRead(state.pin);
 
     if (reading != state.lastReading) {
       state.lastReading = reading;
       state.lastChangeAt = now;
     } else if (reading != state.stableLevel &&
-               (uint32_t)(now - state.lastChangeAt) >= EXIT_BUTTON_DEBOUNCE_MS) {
+               (uint32_t)(now - state.lastChangeAt) >= config.debounceMs) {
       state.stableLevel = reading;
 
-      if (reading == LOW) {
-        activateRelay(state.relay, EXIT_BUTTON_RELAY_TIME_MS);
+      if (config.mode == INPUT_MODE_SENSOR) {
+        sendInputState(button);
+      } else if (reading == LOW) {
+        activateRelay(config.outputId, config.pulseMs);
         sendExitButton(button);
       }
+    }
+
+    if (config.mode == INPUT_MODE_SENSOR &&
+        (uint32_t)(now - state.lastReportAt) >= SENSOR_REPORT_INTERVAL_MS) {
+      sendInputState(button);
     }
   }
 }
@@ -450,8 +593,23 @@ void setup() {
     digitalWrite(relays[relay].pin, RELAY_INACTIVE_STATE);
   }
 
+  loadInputConfigs();
+
   for (uint8_t button = 0; button < EXIT_BUTTON_COUNT; button++) {
     pinMode(exitButtons[button].pin, INPUT_PULLUP);
+  }
+
+  // Start from the current level so a sensor reports its real state at boot
+  // and a button held during power-up does not open.
+  delay(5);
+  for (uint8_t button = 0; button < EXIT_BUTTON_COUNT; button++) {
+    uint8_t level = digitalRead(exitButtons[button].pin);
+    exitButtons[button].stableLevel = level;
+    exitButtons[button].lastReading = level;
+
+    if (inputConfigs[button].mode == INPUT_MODE_SENSOR) {
+      sendInputState(button);
+    }
   }
 
   reader1.begin();

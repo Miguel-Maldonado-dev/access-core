@@ -50,6 +50,7 @@ describe("format", () => {
     expect(reasonLabel(15)).toBe("QR fuera de vigencia");
     expect(reasonLabel(16)).toBe("QR ya usado en este lector");
     expect(reasonLabel(17)).toBe("Método no permitido en este lector");
+    expect(reasonLabel(18)).toBe("Sin presencia en el sensor");
     expect(outputLabel(3)).toBe("Relay4");
     expect(outputLabel(null)).toBe("-");
     expect(holderKindLabel("persona")).toBe("Persona");

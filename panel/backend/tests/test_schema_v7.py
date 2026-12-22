@@ -40,8 +40,8 @@ def _scenario(conn):
 
 
 def test_schema_version_is_7(conn):
-    assert SCHEMA_VERSION == 9
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert SCHEMA_VERSION == 10
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
 
 
 def test_permissions_have_allow_remote_off_by_default(conn):

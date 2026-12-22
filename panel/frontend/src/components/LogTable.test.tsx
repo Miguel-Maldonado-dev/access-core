@@ -32,6 +32,11 @@ const unknown: LogItem = {
 };
 
 describe("LogTable", () => {
+  it("muestra el motivo 18 como Sin presencia en el sensor", () => {
+    render(<LogTable items={[{ ...denied, reason: 18 }]} />);
+    expect(screen.getByText("Sin presencia en el sensor")).toBeInTheDocument();
+  });
+
   it("muestra exactamente las 7 columnas", () => {
     render(<LogTable items={[]} />);
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);

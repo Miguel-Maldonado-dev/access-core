@@ -1,7 +1,7 @@
-"""Migración de la base v2 (Tkinter), v3, v4, v5, v6, v7 y v8 al esquema v9 del panel web.
+"""Migración de la base v2 (Tkinter), v3, v4, v5, v6, v7, v8 y v9 al esquema v10 del panel web.
 
 v2, v3 y v4 se convierten primero a v5 (con el esquema v5 congelado en _SCHEMA_SQL_V5), v5 pasa a
-v6 (con el esquema v6 congelado en _SCHEMA_SQL_V6), v6 pasa a v7, v7 a v8 y v8 a v9, cada paso en su transacción; el
+v6 (con el esquema v6 congelado en _SCHEMA_SQL_V6), v6 pasa a v7, v7 a v8, v8 a v9 y v9 a v10, cada paso en su transacción; el
 respaldo es siempre el de la versión de origen.
 """
 import fcntl
@@ -17,6 +17,7 @@ from typing import List, Optional
 
 from .constants import SCHEMA_VERSION
 from .db import connect, now_ms, transaction
+from .inputs import DEFAULT_INPUT_ROWS_SQL, INPUT_SETTINGS_SQL
 from .schema import _sync_triggers, create_schema
 
 V1_MESSAGE = "Base v1 no soportada: ábrela primero con access_control_admin_gui.py"
@@ -153,6 +154,10 @@ _V8_STATEMENTS = (
 )
 
 V8_VERSION = 8
+V9_VERSION = 9
+
+# v9 -> v10: tabla local de entradas (misma definición que SCHEMA_SQL) y sus dos filas.
+_V10_STATEMENTS = (INPUT_SETTINGS_SQL, DEFAULT_INPUT_ROWS_SQL)
 
 # Tablas replicadas del esquema v8 (congeladas; v9 agrega qr_codes).
 _V8_REPLICATED = _V6_REPLICATED + ("phones", "call_settings")
@@ -280,7 +285,7 @@ def _detect_version(conn: sqlite3.Connection) -> int:
     user_version = conn.execute("PRAGMA user_version").fetchone()[0]
     if user_version == SCHEMA_VERSION:
         return SCHEMA_VERSION
-    if user_version in (3, 4, LAST_LEGACY_VERSION, V6_VERSION, V7_VERSION, V8_VERSION) and "holders" in tables:
+    if user_version in (3, 4, LAST_LEGACY_VERSION, V6_VERSION, V7_VERSION, V8_VERSION, V9_VERSION) and "holders" in tables:
         return user_version
     if "users" in tables:
         columns = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
@@ -473,6 +478,14 @@ def _convert_v8(conn: sqlite3.Connection) -> None:
         conn.execute("INSERT OR IGNORE INTO qr_settings(id) VALUES (1)")
         for statement in _sync_triggers(("qr_codes",)):
             conn.execute(statement)
+        conn.execute("PRAGMA user_version=%d" % V9_VERSION)
+
+
+def _convert_v9(conn: sqlite3.Connection) -> None:
+    """v9 -> v10: input_settings (local, sin uuid ni triggers) con las filas 0 y 1 en modo botón."""
+    with transaction(conn):
+        for statement in _V10_STATEMENTS:
+            conn.execute(statement)
         conn.execute("PRAGMA user_version=%d" % SCHEMA_VERSION)
 
 
@@ -510,8 +523,11 @@ def migrate(db_path: Path) -> MigrationResult:
                 if version <= V7_VERSION:
                     reached = V7_VERSION
                     _convert_v7(conn)
-                reached = V8_VERSION
-                _convert_v8(conn)
+                if version <= V8_VERSION:
+                    reached = V8_VERSION
+                    _convert_v8(conn)
+                reached = V9_VERSION
+                _convert_v9(conn)
             except (sqlite3.Error, OSError) as exc:
                 raise MigrationError(
                     "No se pudo migrar la base (sigue en v%d): %s" % (reached, exc)) from exc

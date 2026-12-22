@@ -1,6 +1,6 @@
 # Protocolo UART — Panel de Control de Acceso
 
-**Versión:** 2.2  
+**Versión:** 2.3  
 **UART:** 115200 8N1  
 **MCU de E/S:** ATmega328P  
 **Controlador principal:** ESP32 / Raspberry Pi
@@ -30,8 +30,8 @@ Los botones REX son una excepción: **abren directamente desde el ATmega y no es
 | Lector Wiegand 2 (D0 / D1) | D5 / D6 | ReaderID `1` |
 | Lector Wiegand 3 (D0 / D1) | D7 / D8 | ReaderID `2` |
 | Lector Wiegand 4 (D0 / D1) | D9 / D10 | ReaderID `3` |
-| Botón de salida 1 | D11 | ButtonID `0` |
-| Botón de salida 2 | D12 | ButtonID `1` |
+| Entrada IN1 (botón o sensor) | D11 | ButtonID / InputID `0` |
+| Entrada IN2 (botón o sensor) | D12 | ButtonID / InputID `1` |
 | Relevador 1 | A0 | RelayID `0` |
 | Relevador 2 | A1 | RelayID `1` |
 | Relevador 3 | A2 | RelayID `2` |
@@ -39,7 +39,7 @@ Los botones REX son una excepción: **abren directamente desde el ATmega y no es
 
 - Las salidas de relevador manejan un ULN2803 y son activas en `HIGH`: `HIGH` = relevador activado, `LOW` = en reposo. Al arrancar, todas quedan en reposo.
 - Los lectores con teclado (Hikvision DS-K1802EK) envían cada tecla por las mismas líneas D0/D1 que las tarjetas, como una ráfaga Wiegand de 4 bits (ver sección 8).
-- Los botones de salida usan la pull-up interna y se activan con `LOW` (botón conectado entre el pin y GND).
+- Las entradas IN1/IN2 usan la pull-up interna y se activan con `LOW` (botón o contacto del sensor entre el pin y GND). Cada una funciona como **botón de salida** (por omisión) o como **sensor de presencia**, según la configuración `0x21` guardada en la EEPROM (sección 10).
 - D13, A4 y A5 quedan libres.
 
 ## 2. Configuración UART
@@ -75,14 +75,18 @@ El checksum no incluye SOF ni EOF.
 | `0x11` | `CMD_RF_READ` | ATmega → Controlador | Código RF 433 MHz |
 | `0x12` | `CMD_EXIT_BUTTON` | ATmega → Controlador | Botón de salida |
 | `0x13` | `CMD_PIN_READ` | ATmega → Controlador | PIN capturado en el teclado |
+| `0x14` | `CMD_INPUT_STATE` | ATmega → Controlador | Estado de una entrada en modo sensor |
 | `0x20` | `CMD_ACTIVATE_RELAY` | Controlador → ATmega | Activar relevador |
+| `0x21` | `CMD_SET_INPUT_CONFIG` | Controlador → ATmega | Configurar una entrada |
+| `0x22` | `CMD_INPUT_CONFIG` | ATmega → Controlador | Configuración vigente de una entrada |
+| `0x23` | `CMD_QUERY_INPUT_CONFIG` | Controlador → ATmega | Consultar la configuración de una entrada |
 
 Rangos reservados:
 
 | Rango | Uso |
 |---|---|
-| `0x14–0x1F` | Eventos futuros |
-| `0x21–0x2F` | Comandos futuros |
+| `0x15–0x1F` | Eventos futuros |
+| `0x24–0x2F` | Comandos futuros |
 | `0x30–0x3F` | Estado / heartbeat |
 | `0x40–0x4F` | Configuración |
 | `0x50–0x5F` | Diagnóstico |
@@ -196,7 +200,7 @@ El controlador debe tolerar recibir el mismo código varias veces seguidas. Auto
 
 Dirección: **ATmega → Controlador**
 
-Los dos botones de salida son entradas físicas que activan directamente su relevador correspondiente.
+Solo se envía con la entrada en **modo botón** (el modo por omisión). La entrada activa directamente el relevador configurado. En modo sensor nunca se envía `0x12`.
 
 ```text
 AA 12 BB CS 55
@@ -210,10 +214,12 @@ AA 12 BB CS 55
 | 3 | Checksum | XOR |
 | 4 | EOF | `0x55` |
 
-| ButtonID | Botón | Pin | Relevador que activa |
+| ButtonID | Entrada | Pin | Relevador por omisión |
 |---|---|---|---|
-| `0` | Exit Button 1 | D11 | Relay 1 (RelayID `0`) |
-| `1` | Exit Button 2 | D12 | Relay 2 (RelayID `1`) |
+| `0` | IN1 | D11 | Relay 1 (RelayID `0`) |
+| `1` | IN2 | D12 | Relay 2 (RelayID `1`) |
+
+El relevador, la duración y el antirrebote se cambian con `0x21`.
 
 Ejemplo, botón 1:
 
@@ -249,16 +255,17 @@ El ATmega **NO debe esperar respuesta ni autorización del controlador**.
 
 Esto garantiza que el botón siga funcionando si el ESP32/Raspberry Pi, red o servidor no están disponibles.
 
-La entrada tiene un debounce de **50 ms**, por lo que una pulsación física produce:
+La entrada tiene un antirrebote configurable (**50 ms** por omisión, 20–2000 ms), por lo que una pulsación física produce:
 
 ```text
 1 activación
 1 evento de log
 ```
 
-- El relevador se activa durante **3000 ms**. Este tiempo es fijo en el firmware (`EXIT_BUTTON_RELAY_TIME_MS`).
+- El relevador se activa durante la duración configurada (**3000 ms** por omisión, 100–65000 ms).
 - Mantener el botón presionado no genera más activaciones ni eventos. Para una nueva apertura hay que soltarlo y volver a presionarlo.
-- Si el relevador ya estaba activo, por ejemplo por un `0x20` del controlador, su temporizador se reinicia con 3000 ms.
+- Si el relevador ya estaba activo, por ejemplo por un `0x20` del controlador, su temporizador se reinicia con la duración configurada.
+- Un botón presionado al encender no abre: el firmware toma como estado inicial el nivel leído al arrancar.
 
 ## 8. CMD `0x13` — Lectura de PIN
 
@@ -366,7 +373,129 @@ Trama:
 AA 20 01 13 88 BA 55
 ```
 
-## 10. Checksum
+## 10. Entradas configurables: `0x14`, `0x21`, `0x22` y `0x23`
+
+Cada entrada (InputID `0` = IN1/D11, `1` = IN2/D12) tiene esta configuración:
+
+| Campo | Valores | Por omisión |
+|---|---|---|
+| Modo (`MM`) | `0` = botón, `1` = sensor de presencia | `0` (botón) |
+| Salida (`RR`) | `0..3` | IN1 → `0`, IN2 → `1` |
+| Duración (`T1 T2`) | 100–65000 ms, MSB primero | 3000 ms |
+| Antirrebote (`D1 D2`) | 20–2000 ms, MSB primero | 50 ms (en modo sensor se propone 200 ms) |
+
+- **Modo botón:** igual que la sección 7: abre la salida configurada durante la duración configurada y envía `0x12`.
+- **Modo sensor:** no activa ningún relevador ni envía `0x12`. Envía `0x14` en cada cambio estable (después del antirrebote), cada **5000 ms**, al arrancar y después de cada `0x21` aceptado. La salida y la duración se guardan, pero el ATmega no las usa: el controlador decide qué salida condiciona el sensor.
+
+### CMD `0x14` — Estado de entrada
+
+Dirección: **ATmega → Controlador**
+
+```text
+AA 14 II SS CS 55
+```
+
+| Byte | Campo | Descripción |
+|---:|---|---|
+| 0 | SOF | `0xAA` |
+| 1 | CMD | `0x14` |
+| 2 | InputID | `0..1` |
+| 3 | Estado | `1` = presencia (entrada en `LOW`), `0` = libre |
+| 4 | Checksum | XOR |
+| 5 | EOF | `0x55` |
+
+Ejemplo, presencia en IN2:
+
+```text
+Checksum = 0x14 ^ 0x01 ^ 0x01 = 0x14
+
+Trama:
+AA 14 01 01 14 55
+```
+
+### CMD `0x21` — Configurar entrada
+
+Dirección: **Controlador → ATmega**
+
+```text
+AA 21 II MM RR T1 T2 D1 D2 CS 55
+```
+
+| Byte | Campo | Descripción |
+|---:|---|---|
+| 0 | SOF | `0xAA` |
+| 1 | CMD | `0x21` |
+| 2 | InputID | `0..1` |
+| 3 | Modo | `0` = botón, `1` = sensor |
+| 4 | RelayID | `0..3` |
+| 5–6 | Duración | 100–65000 ms, MSB primero |
+| 7–8 | Antirrebote | 20–2000 ms, MSB primero |
+| 9 | Checksum | XOR |
+| 10 | EOF | `0x55` |
+
+Una trama con checksum incorrecto o con algún campo fuera de rango (por ejemplo `II = 2` o `MM = 5`) se descarta **sin respuesta**. Una trama válida se guarda en la EEPROM, se aplica de inmediato y se responde con `0x22`; si la entrada quedó en modo sensor, se envía además su `0x14`.
+
+Ejemplo, IN2 como sensor que condiciona Relay 1, 3000 ms, antirrebote de 200 ms:
+
+```text
+Checksum = 0x21 ^ 0x01 ^ 0x01 ^ 0x00 ^ 0x0B ^ 0xB8 ^ 0x00 ^ 0xC8 = 0x5A
+
+Trama:
+AA 21 01 01 00 0B B8 00 C8 5A 55
+```
+
+### CMD `0x22` — Configuración de entrada
+
+Dirección: **ATmega → Controlador**
+
+Mismo formato que `0x21`, con la configuración vigente. Es la respuesta a un `0x21` aceptado y a un `0x23`.
+
+```text
+AA 22 II MM RR T1 T2 D1 D2 CS 55
+```
+
+Ejemplo, respuesta al `0x21` anterior:
+
+```text
+Checksum = 0x22 ^ 0x01 ^ 0x01 ^ 0x00 ^ 0x0B ^ 0xB8 ^ 0x00 ^ 0xC8 = 0x59
+
+Trama:
+AA 22 01 01 00 0B B8 00 C8 59 55
+```
+
+Ejemplo, IN1 con los valores por omisión (botón, Relay 1, 3000 ms, 50 ms):
+
+```text
+AA 22 00 00 00 0B B8 00 32 A3 55
+```
+
+### CMD `0x23` — Consultar configuración
+
+Dirección: **Controlador → ATmega**
+
+```text
+AA 23 II CS 55
+```
+
+Responde con `0x22`. Un InputID fuera de rango se descarta sin respuesta. Un firmware anterior a v2.3 nunca responde: el controlador debe tratar la entrada como no confirmada.
+
+Ejemplo, consultar IN2:
+
+```text
+Checksum = 0x23 ^ 0x01 = 0x22
+
+Trama:
+AA 23 01 22 55
+```
+
+### EEPROM
+
+- Dirección 0: firma `0xAC01` (`uint16_t`); desde la dirección 2, una estructura `InputConfig` (`mode`, `outputId`, `pulseMs`, `debounceMs`; 6 bytes) por entrada.
+- Al arrancar, si la firma no coincide (EEPROM nueva o borrada) o un valor está fuera de rango, esa entrada carga los valores por omisión.
+- Se escribe con `EEPROM.put()`, que usa `EEPROM.update()` byte por byte y solo escribe los bytes que cambian: reenviar la misma configuración no desgasta la EEPROM (≈100 000 ciclos por celda).
+- La configuración sobrevive a reinicios y cortes de energía.
+
+## 11. Checksum
 
 Checksum XOR de todos los bytes desde CMD hasta el último byte del payload.
 
@@ -402,7 +531,15 @@ checksum = CMD ^ ReaderID ^ Length ^ D1 ^ D2 ^ D3 ^ D4 ^ D5 ^ D6;
 checksum = CMD ^ RelayID ^ TimeMSB ^ TimeLSB;
 ```
 
-## 11. Máquina de estados UART
+### Entradas
+
+```cpp
+checksum = CMD ^ InputID ^ State;                                   // 0x14
+checksum = CMD ^ InputID ^ Mode ^ RelayID ^ T1 ^ T2 ^ D1 ^ D2;      // 0x21 / 0x22
+checksum = CMD ^ InputID;                                           // 0x23
+```
+
+## 12. Máquina de estados UART
 
 El receptor debe procesar bytes individualmente:
 
@@ -424,6 +561,8 @@ EXECUTE
 WAIT_SOF
 ```
 
+La longitud del payload depende del CMD: `0x20` = 3 bytes, `0x21` = 7 bytes, `0x23` = 1 byte. La trama más larga recibida (`0x21`) mide 11 bytes, muy por debajo del búfer de recepción de 64 bytes del Arduino.
+
 No asumir que una trama completa estará disponible en una sola llamada a `Serial.available()`.
 
 Si SOF, CMD, payload, checksum o EOF son inválidos:
@@ -434,7 +573,7 @@ No ejecutar acción
 Volver a WAIT_SOF
 ```
 
-## 12. Control de relevadores
+## 13. Control de relevadores
 
 No utilizar `delay()`.
 
@@ -442,9 +581,9 @@ Utilizar `millis()` para controlar los tiempos.
 
 Los cuatro relevadores deben poder funcionar simultáneamente e independientemente.
 
-Si llega un nuevo comando para un relevador que ya está activo, se reinicia su temporizador con el nuevo tiempo. Lo mismo ocurre al presionar un botón de salida, que reinicia el temporizador de su relevador con 3000 ms.
+Si llega un nuevo comando para un relevador que ya está activo, se reinicia su temporizador con el nuevo tiempo. Lo mismo ocurre al presionar un botón de salida, que reinicia el temporizador de su relevador con la duración configurada.
 
-## 13. Flujo de autorización
+## 14. Flujo de autorización
 
 ### Wiegand
 
@@ -512,6 +651,18 @@ ATmega
 Relay
 ```
 
+### Sensor de presencia
+
+```text
+Sensor (entrada en modo sensor)
+  ↓
+ATmega
+  ↓
+CMD_INPUT_STATE (0x14) en cada cambio y cada 5 s
+  ↓
+Controlador (guarda el estado; condiciona las aperturas de la salida asociada)
+```
+
 ### Botón de salida
 
 ```text
@@ -527,7 +678,7 @@ ATmega
          Log
 ```
 
-## 14. Responsabilidades
+## 15. Responsabilidades
 
 ### ATmega
 
@@ -535,7 +686,9 @@ ATmega
 - Acumular el PIN por lector (`*` borra, `#` envía).
 - Capturar RF y filtrar sus repeticiones.
 - Detectar botones REX.
-- Activar directamente el relay por REX.
+- Activar directamente el relay por REX (salida, duración y antirrebote configurables).
+- Informar el estado de las entradas en modo sensor (`0x14`).
+- Guardar la configuración de las entradas en la EEPROM y responder `0x21`/`0x23` con `0x22`.
 - Ejecutar comandos de relay.
 - Enviar eventos UART.
 - No validar credenciales.
@@ -546,11 +699,12 @@ ATmega
 - Validar códigos RF.
 - Validar PIN.
 - Aplicar reglas de acceso.
+- Configurar las entradas (`0x21`), confirmar su configuración (`0x22`) y condicionar las aperturas con el estado del sensor.
 - Registrar eventos.
 - Solicitar aperturas.
 - Comunicación con sistemas externos.
 
-## 15. Funciones del firmware
+## 16. Funciones del firmware
 
 ```cpp
 void processReaders();
@@ -561,11 +715,18 @@ void processRF();
 void processExitButtons();
 void processSerial();
 void processFrame();
+uint8_t dataLengthFor(uint8_t command);
+
+void loadInputConfigs();
+void saveInputConfig(uint8_t input);
+bool isValidInputConfig(const InputConfig &config);
 
 void sendCard(uint8_t reader, uint32_t card);
 void sendRFCode(uint32_t code);
 void sendExitButton(uint8_t button);
 void sendPin(uint8_t reader, const PinEntry &entry);
+void sendInputState(uint8_t input);
+void sendInputConfig(uint8_t input);
 
 void activateRelay(uint8_t relay, uint16_t time);
 void updateRelays();
@@ -573,18 +734,15 @@ void updateRelays();
 uint8_t checksum(const uint8_t *data, uint8_t length);
 ```
 
-## 16. Extensiones futuras
+## 17. Extensiones futuras
 
 Se pueden agregar:
 
 ```text
-0x14 → Contacto magnético
 0x15 → Tamper
 0x16 → Estado de puerta
 
-0x21 → Control adicional de salida
-0x22 → Configuración
-0x23 → Reset
+0x24 → Reset
 
 0x30 → Heartbeat
 0x31 → Estado de relevadores
@@ -592,9 +750,9 @@ Se pueden agregar:
 0x33 → Información de firmware
 ```
 
-## 17. Evolución del protocolo
+## 18. Evolución del protocolo
 
-La versión 2.2 utiliza tramas de longitud fija para simplificar implementación y pruebas.
+La versión 2.3 utiliza tramas de longitud fija para simplificar implementación y pruebas.
 
 Para futuras versiones con payloads variables se puede evolucionar a:
 
@@ -609,7 +767,7 @@ EOF
 
 También puede sustituirse XOR por CRC16 si posteriormente se requiere mayor protección contra errores.
 
-## 18. Resumen
+## 19. Resumen
 
 ```text
 ATmega → Controlador
@@ -626,11 +784,23 @@ AA 12 BB CS 55
 AA 13 RR LL D1 D2 D3 D4 D5 D6 CS 55
        PIN (RR = 0..3, LL = 1..6)
 
+AA 14 II SS CS 55
+       Estado de entrada en modo sensor (II = 0..1, SS = 1 presencia)
+
+AA 22 II MM RR T1 T2 D1 D2 CS 55
+       Configuración vigente de una entrada
+
 
 Controlador → ATmega
 
 AA 20 RR T1 T2 CS 55
        Activar relevador (RR = 0..3)
+
+AA 21 II MM RR T1 T2 D1 D2 CS 55
+       Configurar entrada (MM = 0 botón, 1 sensor)
+
+AA 23 II CS 55
+       Consultar configuración de entrada
 ```
 
 ### Principio fundamental
@@ -652,10 +822,11 @@ ATmega reporta evento
 Controlador registra log
 ```
 
-## 19. Historial de cambios
+## 20. Historial de cambios
 
 | Versión | Cambios |
 |---|---|
+| 2.3 | Entradas IN1/IN2 configurables como botón o sensor de presencia, guardadas en la EEPROM (firma `0xAC01`). Nuevos `0x14` (`CMD_INPUT_STATE`), `0x21` (`CMD_SET_INPUT_CONFIG`), `0x22` (`CMD_INPUT_CONFIG`) y `0x23` (`CMD_QUERY_INPUT_CONFIG`). La duración (3000 ms por omisión) y el antirrebote (50 ms por omisión) del botón son configurables. Un botón presionado al encender ya no abre. Extensiones futuras recorridas a `0x15–0x16` y `0x24`. |
 | 2.2 | Nuevo `0x13` (`CMD_PIN_READ`): PIN de 1 a 6 dígitos capturado en el teclado Hikvision DS-K1802EK (Wiegand de 4 bits por tecla; `*` borra, `#` envía, 10 s de inactividad descartan). Extensiones futuras recorridas a `0x14–0x16`. Relevadores activos en `HIGH` (ULN2803). |
 | 2.1 | Se quitan los relevadores 5 y 6: cuatro relevadores (RelayID `0..3`). A4 y A5 quedan libres. |
 | 2.0 | Seis relevadores (RelayID `0..5`). Tabla de asignación de E/S. Filtro de repetición RF de 3000 ms. Botones de salida en D11/D12 con debounce de 50 ms y apertura de 3000 ms. Corrección del ejemplo Wiegand (hex y checksum) y checksum calculado en el ejemplo RF. |

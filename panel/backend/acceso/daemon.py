@@ -12,10 +12,11 @@ from .config import ConfigError, Settings, load_settings
 from .constants import RECONNECT_SECONDS
 from .daemon_socket import DaemonSocketServer
 from .db import connect
+from .inputs import InputConfigSync, InputMonitor
 from .logs import purge_expired_qr, purge_old_logs
 from .migrate import MigrationError, migrate
 from .output_test import OutputTester, RelayLink
-from .protocol import FrameParser, InvalidFrame
+from .protocol import FrameParser, InputConfig, InputState, InvalidFrame
 from .rf_listen import RfListener
 
 log = logging.getLogger("acceso.daemon")
@@ -34,7 +35,7 @@ class SerialPort(Protocol):
 def open_serial_port(port: str, baud: int) -> SerialPort:
     import serial
 
-    return serial.Serial(port, baud, timeout=0.1)
+    return serial.Serial(port, baud, timeout=0.1, write_timeout=1)
 
 
 def _make_send(port: SerialPort) -> Callable[[bytes], None]:
@@ -50,7 +51,10 @@ def _make_send(port: SerialPort) -> Callable[[bytes], None]:
 
 def _serve(settings: Settings, conn, port: SerialPort, stop: threading.Event,
            pin_lockout: Optional[PinLockout] = None, relay: Optional[RelayLink] = None,
-           rf_listener: Optional[RfListener] = None) -> None:
+           rf_listener: Optional[RfListener] = None,
+           input_monitor: Optional[InputMonitor] = None,
+           input_sync: Optional[InputConfigSync] = None,
+           clock: Callable[[], float] = time.monotonic) -> None:
     """Procesa tramas hasta `stop` o hasta que el puerto falle (lanza OSError/termios.error).
 
     Mientras el puerto está abierto, su `send` queda en `relay`: la prueba de salida (hilo del
@@ -61,7 +65,11 @@ def _serve(settings: Settings, conn, port: SerialPort, stop: threading.Event,
     relay = relay or RelayLink()
     relay.set(_make_send(port))
     try:
+        if input_sync is not None:
+            input_sync.push_all(conn)
         while not stop.is_set():
+            if input_sync is not None:
+                input_sync.tick(conn, clock())
             data = port.read(64)
             if not data:
                 continue
@@ -71,9 +79,17 @@ def _serve(settings: Settings, conn, port: SerialPort, stop: threading.Event,
                     log.warning("Trama inválida descartada (%s): cmd=%02X, %d bytes", item.reason,
                                 item.raw[1] if len(item.raw) > 1 else 0, len(item.raw))
                     continue
+                if isinstance(item, InputState):
+                    if input_monitor is not None:
+                        input_monitor.update(item, clock())
+                    continue
+                if isinstance(item, InputConfig):
+                    if input_sync is not None:
+                        input_sync.on_config(item)
+                    continue
                 handle_event(conn, item, relay.send, max_entries=settings.log_max_entries,
                              pin_lockout=pin_lockout, rf_listener=rf_listener,
-                             qr_debounce=qr_debounce)
+                             qr_debounce=qr_debounce, input_monitor=input_monitor, clock=clock)
     finally:
         relay.set(None)
 
@@ -126,7 +142,8 @@ def run_daemon(settings: Settings, stop: threading.Event, *,
                socket_server_factory: Callable[..., Any] = DaemonSocketServer,
                purge: Callable[..., int] = purge_old_logs,
                purge_interval_s: float = 86400,
-               open_gsm: Callable[[str, int], SerialPort] = open_serial_port) -> None:
+               open_gsm: Callable[[str, int], SerialPort] = open_serial_port,
+               clock: Callable[[], float] = time.monotonic) -> None:
     from .calls import CallAuthorizer  # import diferido: gsm importa este módulo
     from .gsm import GsmService
 
@@ -136,11 +153,15 @@ def run_daemon(settings: Settings, stop: threading.Event, *,
                                  name="log-retention", daemon=True)
     pin_lockout = PinLockout()
     relay = RelayLink()
-    tester = OutputTester(settings.db_path, relay, settings.log_max_entries)
+    input_monitor = InputMonitor()
+    input_sync = InputConfigSync(relay.send, input_monitor, clock)
+    tester = OutputTester(settings.db_path, relay, settings.log_max_entries, clock=clock,
+                          input_monitor=input_monitor)
     rf_listener = RfListener(settings.db_path)
     gsm = GsmService(settings,
                      CallAuthorizer(settings.db_path, tester.send_if_free,
-                                    settings.log_max_entries),
+                                    settings.log_max_entries, clock=clock,
+                                    input_monitor=input_monitor),
                      open_port=open_gsm, sleep=stop.wait)
     gsm_thread = threading.Thread(target=gsm.run, args=(stop,), name="gsm", daemon=True)
 
@@ -149,6 +170,15 @@ def run_daemon(settings: Settings, stop: threading.Event, *,
             return rf_listener.handle(request)
         if request.get("op") == "gsm_status":
             return gsm.handle(request)
+        if request.get("op") == "inputs_status":
+            return {"ok": True, "inputs": input_monitor.snapshot(clock())}
+        if request.get("op") == "inputs_reload":
+            reload_conn = connect(settings.db_path)
+            try:
+                input_sync.push_all(reload_conn)
+            finally:
+                reload_conn.close()
+            return {"ok": True}
         return tester.handle(request)
 
     server = _start_socket_server(socket_server_factory, settings.daemon_socket, dispatch)
@@ -165,7 +195,8 @@ def run_daemon(settings: Settings, stop: threading.Event, *,
                 continue
             log.info("Puerto %s abierto", settings.uart_port)
             try:
-                _serve(settings, conn, port, stop, pin_lockout, relay, rf_listener)
+                _serve(settings, conn, port, stop, pin_lockout, relay, rf_listener,
+                       input_monitor, input_sync, clock)
             except _SERIAL_ERRORS as exc:
                 _close_quietly(port)
                 log.warning("Error en el puerto serie: %s. Reconectando en %.0f s",

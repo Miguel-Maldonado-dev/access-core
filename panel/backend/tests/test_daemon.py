@@ -71,14 +71,28 @@ def wait_for(cond, timeout=2.0):
     return False
 
 
-def read_master(master, size, timeout=2.0):
+CONFIG_FRAME_LEN = 11  # 0x21: el daemon manda la configuración de las entradas al abrir el puerto
+
+
+def strip_config_frames(data):
     out = b""
+    while data:
+        if data[:2] == b"\xaa\x21" and len(data) >= CONFIG_FRAME_LEN:
+            data = data[CONFIG_FRAME_LEN:]
+            continue
+        out += data[:1]
+        data = data[1:]
+    return out
+
+
+def read_master(master, size, timeout=2.0):
+    raw = b""
     end = time.time() + timeout
-    while len(out) < size and time.time() < end:
+    while len(strip_config_frames(raw)) < size and time.time() < end:
         ready, _, _ = select.select([master], [], [], 0.05)
         if ready:
-            out += os.read(master, 64)
-    return out
+            raw += os.read(master, 64)
+    return strip_config_frames(raw)
 
 
 class FakeSerial:
@@ -86,7 +100,8 @@ class FakeSerial:
         self.chunks = list(chunks)
         self.then = then
         self.flush_error = flush_error
-        self.written = []
+        self.written = []  # todo menos los 0x21 de configuración de entradas
+        self.config_written = []
         self.closed = False
 
     def read(self, size):
@@ -98,7 +113,7 @@ class FakeSerial:
         return b""
 
     def write(self, data):
-        self.written.append(data)
+        (self.config_written if data[:2] == b"\xaa\x21" else self.written).append(data)
         return len(data)
 
     def flush(self):
@@ -132,10 +147,22 @@ def pty_daemon(settings, uart_port):
     return settings, stop, thread
 
 
+def drain_config(master, uart_port):
+    """Lee los dos 0x21 iniciales: en un pty, flush() (tcdrain) espera a que el otro lado lea."""
+    raw = b""
+    end = time.time() + 2.0
+    while len(raw) < 2 * CONFIG_FRAME_LEN and time.time() < end:
+        ready, _, _ = select.select([master], [], [], 0.05)
+        if ready:
+            raw += os.read(master, 64)
+    assert raw[:2] == b"\xaa\x21" and len(raw) == 2 * CONFIG_FRAME_LEN
+
+
 def test_pty_card_frame_gets_relay_command(settings, db, pty_pair):
     add_card(db, 111, add_holder(db), "Llavero")
     master, uart_port = pty_pair
     settings, stop, thread = pty_daemon(settings, uart_port)
+    drain_config(master, uart_port)
     os.write(master, card_frame(2, 111))
     assert read_master(master, 8) == build_relay_command(1, 3000)
     stop.set()
@@ -148,6 +175,7 @@ def test_pty_denied_card_frame_sends_no_command(settings, db, pty_pair):
     set_permission(db, 0, output_mask=15, card_reader_mask=0b0001)
     master, uart_port = pty_pair
     settings, stop, thread = pty_daemon(settings, uart_port)
+    drain_config(master, uart_port)
     os.write(master, card_frame(2, 111))
     assert wait_for(lambda: log_count(settings) == 1)
     assert read_master(master, 7, timeout=0.3) == b""
@@ -160,6 +188,7 @@ def test_garbage_then_valid_rf_frame(settings, db, pty_pair):
     add_control(db, add_holder(db), [(500, 0)])
     master, uart_port = pty_pair
     settings, stop, thread = pty_daemon(settings, uart_port)
+    drain_config(master, uart_port)
     bad = bytearray(rf_frame(500))
     bad[-2] ^= 0xFF
     os.write(master, b"\x00\xff\xaa\x99")
@@ -241,6 +270,7 @@ def test_pty_pin_frame_gets_relay_command(settings, db, pty_pair):
     add_holder(db, pin="123456")
     master, uart_port = pty_pair
     settings, stop, thread = pty_daemon(settings, uart_port)
+    drain_config(master, uart_port)
     os.write(master, frame(0x13, bytes((2, 6, 1, 2, 3, 4, 5, 6))))
     assert read_master(master, 7) == build_relay_command(1, 3000)
     stop.set()
@@ -252,6 +282,7 @@ def test_pty_denied_pin_frame_sends_no_command(settings, db, pty_pair):
     add_holder(db, pin="123456")  # permiso por defecto sin allow_pin
     master, uart_port = pty_pair
     settings, stop, thread = pty_daemon(settings, uart_port)
+    drain_config(master, uart_port)
     os.write(master, frame(0x13, bytes((2, 6, 1, 2, 3, 4, 5, 6))))
     assert wait_for(lambda: log_count(settings) == 1)
     assert read_master(master, 7, timeout=0.3) == b""

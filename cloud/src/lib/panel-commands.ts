@@ -343,12 +343,12 @@ async function leerOrden(
   }
 }
 
-/** Motivos del panel que son un rechazo de la apertura: salida (2), permiso (3) y titular (11). */
-const MOTIVOS_DENEGADA = new Set([2, 3, 11]);
+/** Motivos del panel que son un rechazo de la apertura: salida (2), permiso (3), titular (11) y sensor sin presencia (18). */
+const MOTIVOS_DENEGADA = new Set([2, 3, 11, 18]);
 
 /**
  * Espera el resultado de una orden consultándola con la llave secreta cada
- * `remoteOpenLimits.pollMs`. `ok` → `opened`; `error` con motivo 2, 3 u 11 → `denied`;
+ * `remoteOpenLimits.pollMs`. `ok` → `opened`; `error` con motivo 2, 3, 11 u 18 → `denied`;
  * otro `error` (incluida la salida ocupada, motivo 0, o sin motivo) → `failed`; `expired`
  * o sin resultado en `timeoutMs` → `timeout`.
  *

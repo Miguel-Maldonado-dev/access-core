@@ -45,7 +45,7 @@ def test_migrates_legacy_v2(tmp_path):
     result = migrate(db)
 
     assert result.from_version == 2
-    assert result.to_version == 9
+    assert result.to_version == 10
     assert result.backup_path.name == "access_control_backup_v2.sqlite"
     assert rows(result.backup_path, "SELECT COUNT(*) FROM users") == [(1,)]
 
@@ -59,7 +59,7 @@ def test_migrates_legacy_v2(tmp_path):
         db, "SELECT output_id IS NULL FROM control_buttons WHERE control_id=1 AND button=2"
     ) == [(1,)]
     assert rows(db, "SELECT COUNT(*) FROM cards") == [(2,)]
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     assert rows(db, "SELECT pin FROM holders") == [(None,)]
     assert rows(db, "SELECT card_reader_mask, pin_reader_mask, allow_rf FROM permissions") == [
         (15, 0, 1)]
@@ -90,7 +90,7 @@ def test_second_run_is_noop(tmp_path):
 
     result = migrate(db)
 
-    assert result == MigrationResult(9, 9, None)
+    assert result == MigrationResult(10, 10, None)
     assert len(list(tmp_path.glob("*_backup_v2.sqlite"))) == 1
 
 
@@ -99,7 +99,7 @@ def test_missing_file_creates_fresh_schema(tmp_path):
 
     result = migrate(db)
 
-    assert result == MigrationResult(0, 9, None)
+    assert result == MigrationResult(0, 10, None)
     assert rows(db, "SELECT COUNT(*) FROM outputs") == [(4,)]
 
 
@@ -121,7 +121,7 @@ def test_concurrent_migrations_run_once(tmp_path):
     with multiprocessing.get_context("spawn").Pool(2) as pool:
         versions = pool.map(_migrate_worker, [str(db), str(db)])
 
-    assert set(versions) == {2, 9}
+    assert set(versions) == {2, 10}
     assert len(list(tmp_path.glob("*_backup_v2.sqlite"))) == 1
 
 
@@ -148,9 +148,9 @@ def test_failed_conversion_can_be_retried(tmp_path):
     conn.close()
     result = migrate(db)
 
-    assert result.from_version == 2 and result.to_version == 9
+    assert result.from_version == 2 and result.to_version == 10
     assert result.backup_path == first_backup
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     kept = [p for p in tmp_path.glob("access_control_backup_v2.*.sqlite")]
     assert len(kept) == 1
     assert rows(kept[0], "SELECT name FROM users") == [("  ",)]
@@ -188,11 +188,11 @@ def test_migrates_v3_to_v7_preserving_rows(tmp_path):
 
     result = migrate(db)
 
-    assert (result.from_version, result.to_version) == (3, 9)
+    assert (result.from_version, result.to_version) == (3, 10)
     assert result.backup_path.name == "access_control_backup_v3.sqlite"
     assert rows(result.backup_path, "PRAGMA user_version") == [(3,)]
     assert _dump(result.backup_path) == before
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     after = _dump(db)
     for table, content in before.items():
         if table == "holders":
@@ -202,7 +202,7 @@ def test_migrates_v3_to_v7_preserving_rows(tmp_path):
         else:
             assert content == after[table]
     assert not list(tmp_path.glob("*.tmp"))
-    assert migrate(db) == MigrationResult(9, 9, None)
+    assert migrate(db) == MigrationResult(10, 10, None)
     assert len(list(tmp_path.glob("*_backup_v3*.sqlite"))) == 1
 
 
@@ -279,7 +279,7 @@ def test_failed_v3_migration_keeps_v3_and_can_retry(tmp_path):
     conn.execute("DROP TABLE holders_pin")
     conn.commit()
     conn.close()
-    assert migrate(db).to_version == 9
+    assert migrate(db).to_version == 10
 
 
 def test_existing_v3_backup_is_rotated(tmp_path):
@@ -362,11 +362,11 @@ def test_migrates_v4_to_v7_preserving_every_row(tmp_path):
 
     result = migrate(db)
 
-    assert (result.from_version, result.to_version) == (4, 9)
+    assert (result.from_version, result.to_version) == (4, 10)
     assert result.backup_path.name == "access_control_backup_v4.sqlite"
     assert stat.S_IMODE(result.backup_path.stat().st_mode) == 0o600
     assert _dump(result.backup_path) == before
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     after = _dump(db)
     for table, content in before.items():
         if table != "permissions":
@@ -381,7 +381,7 @@ def test_migrates_v4_to_v7_preserving_every_row(tmp_path):
     ]
     assert rows(db, "PRAGMA foreign_key_check") == []
     assert not list(tmp_path.glob("*.tmp"))
-    assert migrate(db) == MigrationResult(9, 9, None)
+    assert migrate(db) == MigrationResult(10, 10, None)
     assert len(list(tmp_path.glob("*_backup_v4*.sqlite"))) == 1
     # el borrado en cascada sigue funcionando tras la reconstrucción
     conn = sqlite3.connect(str(db))
@@ -420,7 +420,7 @@ def test_failed_v4_migration_keeps_v4_and_can_retry(tmp_path):
     conn.execute("DROP TABLE permissions_v5")
     conn.commit()
     conn.close()
-    assert migrate(db).to_version == 9
+    assert migrate(db).to_version == 10
     assert _dump(db)["holder_permissions"] == before["holder_permissions"]
 
 
@@ -455,8 +455,8 @@ def test_v4_pre_existing_orphans_do_not_block_and_are_kept(tmp_path, orphan):
 
     result = migrate(db)
 
-    assert result.to_version == 9
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert result.to_version == 10
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     assert _dump(db)["holder_permissions"] == before["holder_permissions"]
     assert orphan in _dump(db)["holder_permissions"]
 
@@ -503,12 +503,12 @@ def test_migrates_v5_to_v7_keeping_rows_with_unique_uuids_and_empty_outbox(tmp_p
 
     result = migrate(db)
 
-    assert (result.from_version, result.to_version) == (5, 9)
+    assert (result.from_version, result.to_version) == (5, 10)
     assert result.backup_path.name == "access_control_backup_v5.sqlite"
     assert stat.S_IMODE(result.backup_path.stat().st_mode) == 0o600
     assert _dump(result.backup_path) == before
     assert rows(result.backup_path, "PRAGMA user_version") == [(5,)]
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     after = _dump(db)
     for table, content in before.items():
         assert content == after[table], table  # todas las filas, sin cambios (access_logs incluida)
@@ -531,7 +531,7 @@ def test_migrates_v5_to_v7_keeping_rows_with_unique_uuids_and_empty_outbox(tmp_p
     assert rows(db, "SELECT id, applying FROM sync_guard") == [(1, 0)]
     assert rows(db, "SELECT COUNT(*) FROM sync_state") == [(0,)]
     assert not list(tmp_path.glob("*.tmp"))
-    assert migrate(db) == MigrationResult(9, 9, None)
+    assert migrate(db) == MigrationResult(10, 10, None)
     assert len(list(tmp_path.glob("*_backup_v5*.sqlite"))) == 1
 
 
@@ -574,7 +574,7 @@ def test_failed_v5_migration_keeps_v5_and_can_retry(tmp_path):
     conn.execute("DROP TABLE holders_v6")
     conn.commit()
     conn.close()
-    assert migrate(db).to_version == 9
+    assert migrate(db).to_version == 10
     after = _dump(db)
     assert {t: after[t] for t in before} == before
 
@@ -598,7 +598,7 @@ def test_v6_failure_after_legacy_step_leaves_v5_and_retry_finishes(tmp_path):
     conn.commit()
     conn.close()
     result = migrate(db)
-    assert (result.from_version, result.to_version) == (5, 9)
+    assert (result.from_version, result.to_version) == (5, 10)
     assert result.backup_path.name == "access_control_backup_v5.sqlite"
     assert rows(db, "SELECT COUNT(*) FROM cards WHERE uuid IS NOT NULL") == [(2,)]
 
@@ -607,7 +607,7 @@ def test_chained_migration_takes_only_the_origin_backup(tmp_path):
     db = tmp_path / "access_control.sqlite"
     make_v3(db)
     result = migrate(db)
-    assert (result.from_version, result.to_version) == (3, 9)
+    assert (result.from_version, result.to_version) == (3, 10)
     assert [p.name for p in tmp_path.glob("*_backup_*")] == ["access_control_backup_v3.sqlite"]
 
 
@@ -687,22 +687,23 @@ def test_migrates_v6_to_v7_keeping_rows_uuids_and_outbox(tmp_path):
 
     result = migrate(db)
 
-    assert (result.from_version, result.to_version) == (6, 9)
+    assert (result.from_version, result.to_version) == (6, 10)
     assert result.backup_path.name == "access_control_backup_v6.sqlite"
     assert stat.S_IMODE(result.backup_path.stat().st_mode) == 0o600
     assert rows(result.backup_path, "PRAGMA user_version") == [(6,)]
     assert _full_dump(result.backup_path) == before
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     after = _full_dump(db)
-    assert {t: after.pop(t) for t in ("qr_codes", "qr_settings", "qr_uses")} == {
-        "qr_codes": [], "qr_uses": [], "qr_settings": [(1, 9, 1000, None, None, None)]}
+    assert {t: after.pop(t) for t in ("qr_codes", "qr_settings", "qr_uses", "input_settings")} == {
+        "qr_codes": [], "qr_uses": [], "qr_settings": [(1, 9, 1000, None, None, None)],
+        "input_settings": [(0, "button", 3000, None, 50), (1, "button", 3000, None, 50)]}
     assert after == before  # filas, uuid, updated_at, bandeja y estado intactos
     assert rows(db, "SELECT permission_id, allow_remote FROM permissions ORDER BY 1") == [
         (0, 0), (1, 0), (2, 0)]
     assert rows(db, "PRAGMA foreign_key_check") == []
     assert rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'") == [(30,)]
     assert not list(tmp_path.glob("*.tmp"))
-    assert migrate(db) == MigrationResult(9, 9, None)
+    assert migrate(db) == MigrationResult(10, 10, None)
     assert len(list(tmp_path.glob("*_backup_v6*.sqlite"))) == 1
 
 
@@ -735,7 +736,7 @@ def test_failed_v7_step_rolls_back_and_keeps_v6(tmp_path, monkeypatch):
 
     monkeypatch.undo()
     result = migrate(db)
-    assert (result.from_version, result.to_version) == (6, 9)
+    assert (result.from_version, result.to_version) == (6, 10)
 
 
 def test_v7_failure_after_v6_step_leaves_v6_and_retry_finishes(tmp_path, monkeypatch):
@@ -752,7 +753,7 @@ def test_v7_failure_after_v6_step_leaves_v6_and_retry_finishes(tmp_path, monkeyp
 
     monkeypatch.undo()
     result = migrate(db)
-    assert (result.from_version, result.to_version) == (6, 9)
+    assert (result.from_version, result.to_version) == (6, 10)
     assert result.backup_path.name == "access_control_backup_v6.sqlite"
     assert rows(db, "SELECT COUNT(*) FROM permissions WHERE allow_remote = 0") == [(3,)]
 
@@ -784,11 +785,11 @@ def test_migrate_v7_to_v8(tmp_path):
 
     result = migrate(db)
 
-    assert (result.from_version, result.to_version) == (7, 9)
+    assert (result.from_version, result.to_version) == (7, 10)
     assert result.backup_path.name == "access_control_backup_v7.sqlite"
     assert result.backup_path.exists()
     assert stat.S_IMODE(result.backup_path.stat().st_mode) == 0o600
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     assert rows(db, "SELECT permission_id, uuid, updated_at FROM permissions ORDER BY 1") == perms
     assert rows(db, "SELECT DISTINCT allow_call FROM permissions") == [(0,)]
     assert rows(db, "SELECT enabled, mode, output_id, menu_mask, default_output,"
@@ -797,7 +798,7 @@ def test_migrate_v7_to_v8(tmp_path):
     assert rows(db, "SELECT * FROM sync_outbox ORDER BY seq") == outbox  # sin filas nuevas
     assert rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'") == [(30,)]
     assert rows(db, "PRAGMA foreign_key_check") == []
-    assert migrate(db) == MigrationResult(9, 9, None)
+    assert migrate(db) == MigrationResult(10, 10, None)
 
 
 def test_migrated_v8_tracks_phones(tmp_path):
@@ -826,7 +827,7 @@ def test_failed_v8_step_rolls_back_and_keeps_v7(tmp_path, monkeypatch):
     assert rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('phones','call_settings')") == [(0,)]
 
     monkeypatch.undo()
-    assert migrate(db).to_version == 9
+    assert migrate(db).to_version == 10
 
 
 # --- v8 -> v9 ---------------------------------------------------------------------------------
@@ -855,10 +856,10 @@ def test_migrate_v8_to_v9(tmp_path):
 
     result = migrate(db)
 
-    assert (result.from_version, result.to_version) == (8, 9)
+    assert (result.from_version, result.to_version) == (8, 10)
     assert result.backup_path.name == "access_control_backup_v8.sqlite"
     assert stat.S_IMODE(result.backup_path.stat().st_mode) == 0o600
-    assert rows(db, "PRAGMA user_version") == [(9,)]
+    assert rows(db, "PRAGMA user_version") == [(10,)]
     assert rows(db, "SELECT permission_id, uuid, updated_at FROM permissions ORDER BY 1") == perms
     assert rows(db, "SELECT DISTINCT qr_reader_mask FROM permissions") == [(0,)]
     assert rows(db, "SELECT id, digit, max_active FROM qr_settings") == [(1, 9, 1000)]
@@ -866,7 +867,7 @@ def test_migrate_v8_to_v9(tmp_path):
     assert rows(db, "SELECT * FROM sync_outbox ORDER BY seq") == outbox  # sin filas nuevas
     assert rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'") == [(30,)]
     assert rows(db, "PRAGMA foreign_key_check") == []
-    assert migrate(db) == MigrationResult(9, 9, None)
+    assert migrate(db) == MigrationResult(10, 10, None)
 
 
 def test_failed_v9_step_rolls_back_and_keeps_v8(tmp_path, monkeypatch):
@@ -883,4 +884,4 @@ def test_failed_v9_step_rolls_back_and_keeps_v8(tmp_path, monkeypatch):
     assert rows(db, "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'qr_%'") == [(0,)]
 
     monkeypatch.undo()
-    assert migrate(db).to_version == 9
+    assert migrate(db).to_version == 10

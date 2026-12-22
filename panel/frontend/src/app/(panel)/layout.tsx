@@ -17,6 +17,7 @@ const SECTIONS = [
   { href: "/permisos/", label: "Permisos" },
   { href: "/llamadas/", label: "Llamadas" },
   { href: "/salidas/", label: "Salidas" },
+  { href: "/entradas/", label: "Entradas" },
   { href: "/logs/", label: "Logs" },
   { href: "/nube/", label: "Nube" },
 ];
@@ -54,7 +55,11 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   return (
     <div className="grid min-h-screen grid-cols-[13rem_1fr]">
       <aside className="flex flex-col bg-ink text-white">
-        <p className="px-5 py-5 text-lg font-semibold tracking-tight">Control de acceso</p>
+        <div className="px-5 py-5">
+          {/* eslint-disable-next-line @next/next/no-img-element -- exportación estática */}
+          <img src="/accesscore-logo-h.png" alt="AccessCore" width={152} height={28} />
+          <p className="mt-1.5 text-sm text-white/60">Control de acceso</p>
+        </div>
         <nav aria-label="Secciones" className="flex-1">
           <ul>
             {SECTIONS.filter((s) => !s.needsCalls || callsEnabled).map((s) => {

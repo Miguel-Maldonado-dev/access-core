@@ -1733,4 +1733,4 @@ def test_requests_send_schema_header_9(conn, db_path, cloud):
     engine.pull()
     engine.reconcile()
 
-    assert cloud.headers and all(h.get("x-acc-schema") == "9" for h in cloud.headers)
+    assert cloud.headers and all(h.get("x-acc-schema") == "10" for h in cloud.headers)

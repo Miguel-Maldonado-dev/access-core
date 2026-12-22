@@ -287,6 +287,12 @@ describe("API pública: apertura remota", () => {
     expect((await (await pedir(S.s2.id)).json()).data).toMatchObject({ status: "denied", reason: 2 });
   });
 
+  it("ok: false con reason 18 da denied con el detalle del sensor", async () => {
+    respuesta = { ok: false, reason: 18, detail: "Sin presencia en el sensor" };
+    const json = await (await pedir(S.s1.id)).json();
+    expect(json.data).toMatchObject({ status: "denied", reason: 18, detail: "Sin presencia en el sensor" });
+  });
+
   it("ok: false con reason 4, con reason 0 (ocupada) o sin reason da failed", async () => {
     respuesta = { ok: false, reason: 4, detail: "No se pudo enviar la orden al relevador." };
     expect((await (await pedir(S.s1.id)).json()).data).toMatchObject({ status: "failed", reason: 4 });

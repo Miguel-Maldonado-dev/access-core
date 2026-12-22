@@ -20,6 +20,13 @@ API_ROUTERS = [auth.router, system.router, holders.router, permissions.router, o
                phones.router, calls.router, qr.router, inputs.router]
 
 
+# Imágenes que se ven sin sesión (pantalla de inicio de sesión y pestaña del navegador).
+PUBLIC_ASSETS = frozenset({
+    "/favicon.ico", "/icon.png", "/apple-icon.png",
+    "/accesscore-logo.png", "/accesscore-logo-h.png",
+})
+
+
 def _is_public_page(path: str) -> bool:
     if "?" in path or "#" in path or any(seg in (".", "..") for seg in path.split("/")):
         return False
@@ -27,7 +34,7 @@ def _is_public_page(path: str) -> bool:
         path == "/login"
         or path.startswith("/login/")
         or path.startswith("/_next/")
-        or path == "/favicon.ico"
+        or path in PUBLIC_ASSETS
     )
 
 

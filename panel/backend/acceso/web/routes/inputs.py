@@ -1,3 +1,4 @@
+import time
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
@@ -9,6 +10,12 @@ from acceso.store.errors import Invalid, NotFound
 from acceso.web.deps import get_conn
 
 router = APIRouter(prefix="/api/inputs")
+
+# Tras guardar, el daemon reenvía la configuración y el ATmega la confirma en unos 50 ms:
+# se espera la confirmación hasta CONFIRM_WAIT_S para no mostrar un aviso falso de
+# "no confirmó" mientras la respuesta va en camino.
+CONFIRM_WAIT_S = 2.0
+CONFIRM_POLL_S = 0.05
 
 
 class InputIn(BaseModel):
@@ -73,5 +80,12 @@ def update(input_id: int, body: InputIn, request: Request, conn=Depends(get_conn
     save_input_setting(conn, InputSetting(input_id, body.mode, body.pulse_ms, output_id,
                                           body.debounce_ms))
     conn.commit()
-    _ask(request, {"op": "inputs_reload"})
-    return next(i for i in _list(request, conn) if i["input_id"] == input_id)
+    if _ask(request, {"op": "inputs_reload"}) is None:
+        return next(i for i in _list(request, conn) if i["input_id"] == input_id)
+    # `app.state.inputs_confirm_wait` permite acortar la espera en las pruebas.
+    deadline = time.monotonic() + getattr(request.app.state, "inputs_confirm_wait", CONFIRM_WAIT_S)
+    while True:
+        item = next(i for i in _list(request, conn) if i["input_id"] == input_id)
+        if item["confirmed"] or time.monotonic() >= deadline:
+            return item
+        time.sleep(CONFIRM_POLL_S)

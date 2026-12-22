@@ -24,10 +24,35 @@ describe("InputsPage", () => {
     serve(inputs);
   });
 
-  it("muestra el estado de cada entrada", async () => {
+  it("en modo botón no muestra estado de sensor, sino qué hace la entrada", async () => {
     render(<InputsPage />);
-    expect(await screen.findByLabelText("Estado de IN1")).toHaveTextContent("Desconocido");
-    expect(screen.getByLabelText("Estado de IN2")).toHaveTextContent("Presencia");
+    const form = await screen.findByRole("form", { name: "IN1" });
+    expect(within(form).queryByLabelText("Estado de IN1")).not.toBeInTheDocument();
+    expect(within(form).getByText("Abre S1 al presionarse, durante 3 s.")).toBeInTheDocument();
+  });
+
+  it("en modo sensor muestra el piloto con la salida que condiciona", async () => {
+    render(<InputsPage />);
+    const estado = await screen.findByLabelText("Estado de IN2");
+    expect(estado).toHaveTextContent("Presencia");
+    expect(estado).toHaveTextContent("S2 puede abrir");
+  });
+
+  it("sin señal del sensor lo dice y avisa que no abre", async () => {
+    serve([inputs[0], { ...inputs[1], state: "unknown" }]);
+    render(<InputsPage />);
+    const estado = await screen.findByLabelText("Estado de IN2");
+    expect(estado).toHaveTextContent("Sin señal");
+    expect(estado).toHaveTextContent("No llega la señal del sensor; S2 no abre");
+  });
+
+  it("al cambiar a sensor sin guardar no muestra un estado viejo", async () => {
+    const user = userEvent.setup();
+    render(<InputsPage />);
+    const form = await screen.findByRole("form", { name: "IN1" });
+    await user.selectOptions(within(form).getByLabelText("Modo"), "sensor");
+    expect(within(form).queryByLabelText("Estado de IN1")).not.toBeInTheDocument();
+    expect(within(form).getByText("Guarda para ver el estado del sensor.")).toBeInTheDocument();
   });
 
   it("muestra Libre", async () => {

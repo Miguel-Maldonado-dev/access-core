@@ -83,3 +83,31 @@ def test_validations(app, client, db):
 def test_requires_session(anon_client):
     assert anon_client.get("/api/inputs").status_code == 401
     assert anon_client.put("/api/inputs/0", json={}).status_code == 401
+
+
+def test_save_waits_for_confirmation(app, client, db):
+    # El ATmega confirma unos milisegundos después del reenvío: la respuesta no debe
+    # llevar el "no confirmado" transitorio.
+    estados = iter([False, False, True])
+    calls = []
+
+    def request(path, payload, timeout=7.0):
+        calls.append(dict(payload))
+        if payload["op"] != "inputs_status":
+            return {"ok": True}
+        ok = next(estados, True)
+        return {"ok": True, "inputs": [{"input_id": 0, "state": "free", "confirmed": ok},
+                                       {"input_id": 1, "state": "free", "confirmed": ok}]}
+    app.state.daemon_request = request
+    r = client.put("/api/inputs/0", json={"mode": "button", "pulse_ms": 4000, "debounce_ms": 50})
+    assert r.status_code == 200 and r.json()["confirmed"] is True
+    assert [c["op"] for c in calls].count("inputs_status") == 3
+
+
+def test_save_gives_up_after_wait(app, client, db):
+    app.state.inputs_confirm_wait = 0.1
+    app.state.daemon_request = _daemon([], status={"ok": True, "inputs": [
+        {"input_id": 0, "state": "unknown", "confirmed": False},
+        {"input_id": 1, "state": "unknown", "confirmed": False}]})
+    r = client.put("/api/inputs/0", json={"mode": "button", "pulse_ms": 4000, "debounce_ms": 50})
+    assert r.status_code == 200 and r.json()["confirmed"] is False

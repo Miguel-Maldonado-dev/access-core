@@ -176,3 +176,10 @@ def test_get_conn_works_across_threads(app, client, db):
 
     with ThreadPoolExecutor(24) as pool:
         assert set(pool.map(hit, range(48))) == {200}
+
+
+def test_login_images_are_public(anon_client):
+    # La pantalla de inicio de sesión y la pestaña muestran el logo y el icono sin sesión.
+    for path in ("/icon.png", "/apple-icon.png", "/accesscore-logo.png", "/accesscore-logo-h.png"):
+        assert anon_client.get(path).status_code != 302, path
+    assert anon_client.get("/titulares/").status_code == 302

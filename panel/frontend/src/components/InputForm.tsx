@@ -10,9 +10,40 @@ export interface InputPayload {
   debounce_ms: number;
 }
 
-const STATE_LABEL = { presence: "Presencia", free: "Libre", unknown: "Desconocido" } as const;
+const STATE_LABEL = { presence: "Presencia", free: "Libre", unknown: "Sin señal" } as const;
+
+/** Piloto del sensor: como el LED de un tablero, solo existe en modo sensor. */
+function SensorLamp({ state, outputLabel, name }: {
+  state: InputSetting["state"];
+  outputLabel: string;
+  name: string;
+}) {
+  const detail = {
+    presence: `${outputLabel} puede abrir`,
+    free: `${outputLabel} no abre sin presencia`,
+    unknown: `No llega la señal del sensor; ${outputLabel} no abre`,
+  }[state];
+  const dot = {
+    presence: "bg-signal shadow-[0_0_0_4px_color-mix(in_srgb,var(--signal)_22%,transparent)] motion-safe:animate-pulse",
+    free: "border-2 border-muted bg-transparent",
+    unknown: "bg-warn",
+  }[state];
+  return (
+    <p className="flex items-center gap-2.5 text-sm" aria-label={`Estado de ${name}`} aria-live="polite">
+      <span aria-hidden="true" className={`inline-block size-3 shrink-0 rounded-full ${dot}`} />
+      <span className={state === "unknown" ? "font-medium text-warn" : "font-medium"}>{STATE_LABEL[state]}</span>
+      <span className="text-muted">{detail}</span>
+    </p>
+  );
+}
 const DEFAULT_DEBOUNCE = 50;
 const SENSOR_DEBOUNCE = 200;
+
+function formatSeconds(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "el tiempo configurado";
+  const s = ms / 1000;
+  return `${Number.isInteger(s) ? s : s.toFixed(1)} s`;
+}
 
 function outputName(o: Output): string {
   return o.alias !== "" ? o.alias : `S${o.output_id + 1}`;
@@ -29,6 +60,11 @@ export default function InputForm({ input, outputs, onSubmit }: {
   const [debounce, setDebounce] = useState(String(input.debounce_ms));
   const [error, setError] = useState("");
   const name = `IN${input.input_id + 1}`;
+
+  function savedOutputLabel(id: number): string {
+    const o = outputs.find((x) => x.output_id === id);
+    return o ? outputName(o) : `S${id + 1}`;
+  }
 
   function changeMode(next: "button" | "sensor") {
     setMode(next);
@@ -57,11 +93,17 @@ export default function InputForm({ input, outputs, onSubmit }: {
 
   return (
     <form onSubmit={submit} noValidate className="panel grid gap-4" aria-label={name}>
-      <div className="flex items-center justify-between">
+      <div className="grid gap-1.5">
         <h2 className="text-lg font-semibold">{name}</h2>
-        <span className="text-sm font-medium" aria-label={`Estado de ${name}`}>
-          {STATE_LABEL[input.state]}
-        </span>
+        {input.mode === "sensor" && mode === "sensor" && input.output_id !== null ? (
+          <SensorLamp state={input.state} outputLabel={savedOutputLabel(input.output_id)} name={name} />
+        ) : mode === "sensor" ? (
+          <p className="text-sm text-muted">Guarda para ver el estado del sensor.</p>
+        ) : (
+          <p className="text-sm text-muted">
+            Abre S{input.input_id + 1} al presionarse, durante {formatSeconds(Number(pulse))}.
+          </p>
+        )}
       </div>
       {!input.confirmed && (
         <p role="alert" className="text-sm font-medium text-danger">

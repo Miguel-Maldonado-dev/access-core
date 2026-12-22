@@ -40,7 +40,8 @@ Los botones REX son una excepción: **abren directamente desde el ATmega y no es
 - Las salidas de relevador manejan un ULN2803 y son activas en `HIGH`: `HIGH` = relevador activado, `LOW` = en reposo. Al arrancar, todas quedan en reposo.
 - Los lectores con teclado (Hikvision DS-K1802EK) envían cada tecla por las mismas líneas D0/D1 que las tarjetas, como una ráfaga Wiegand de 4 bits (ver sección 8).
 - Las entradas IN1/IN2 usan la pull-up interna y se activan con `LOW` (botón o contacto del sensor entre el pin y GND). Cada una funciona como **botón de salida** (por omisión) o como **sensor de presencia**, según la configuración `0x21` guardada en la EEPROM (sección 10).
-- D13, A4 y A5 quedan libres.
+- D13: LED piloto. Dos destellos de 80 ms (separados 150 ms) cada 3 s mientras el `loop()` corre; si queda fijo, el firmware no está corriendo.
+- A4 y A5 quedan libres.
 
 ## 2. Configuración UART
 

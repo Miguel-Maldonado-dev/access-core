@@ -62,6 +62,13 @@ const uint8_t KEY_HASH = 0x0B;
 const uint8_t PIN_MAX_DIGITS = 6;
 const uint32_t PIN_TIMEOUT_MS = 10000UL;
 
+// Heartbeat LED (D13, the board LED): two short flashes every few seconds while
+// the loop is running. If the firmware hangs, the LED stops in a fixed state.
+const uint8_t HEARTBEAT_LED_PIN = 13;
+const uint16_t HEARTBEAT_FLASH_MS = 80;
+const uint16_t HEARTBEAT_GAP_MS = 150;
+const uint32_t HEARTBEAT_PERIOD_MS = 3000UL;
+
 // ------------------------------ Protocol ------------------------------
 const uint8_t SOF = 0xAA;
 const uint8_t EOF_MARKER = 0x55;
@@ -585,8 +592,31 @@ void processExitButtons() {
   }
 }
 
+// Non-blocking heartbeat: on for FLASH, off for GAP, on for FLASH, then off
+// until the period ends. Uses unsigned subtraction, so millis() overflow is safe.
+void updateHeartbeat() {
+  static uint32_t cycleStart = 0;
+  uint32_t elapsed = millis() - cycleStart;
+
+  if (elapsed >= HEARTBEAT_PERIOD_MS) {
+    cycleStart += HEARTBEAT_PERIOD_MS;
+    if ((uint32_t)(millis() - cycleStart) >= HEARTBEAT_PERIOD_MS) {
+      cycleStart = millis();  // after a long stall, restart the pattern
+    }
+    elapsed = millis() - cycleStart;
+  }
+
+  bool on = elapsed < HEARTBEAT_FLASH_MS ||
+            (elapsed >= (uint32_t)HEARTBEAT_FLASH_MS + HEARTBEAT_GAP_MS &&
+             elapsed < 2UL * HEARTBEAT_FLASH_MS + HEARTBEAT_GAP_MS);
+  digitalWrite(HEARTBEAT_LED_PIN, on ? HIGH : LOW);
+}
+
 void setup() {
   Serial.begin(UART_BAUD_RATE);
+
+  pinMode(HEARTBEAT_LED_PIN, OUTPUT);
+  digitalWrite(HEARTBEAT_LED_PIN, LOW);
 
   for (uint8_t relay = 0; relay < RELAY_COUNT; relay++) {
     pinMode(relays[relay].pin, OUTPUT);
@@ -627,4 +657,5 @@ void loop() {
   processExitButtons();
   processSerial();
   updateRelays();
+  updateHeartbeat();
 }

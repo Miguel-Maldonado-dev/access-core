@@ -36,7 +36,8 @@ Control de acceso para fraccionamientos:
 - **Lectores Wiegand 1–4 (D0/D1):** D3/D4, D5/D6, D7/D8 y D9/D10.
 - **D11 y D12 (entradas IN1/IN2):** configurables desde la EEPROM como botón de salida (pulso y antirrebote ajustables; por omisión botón, 3000 ms y 50 ms; pull-up interno, al leer LOW abren la salida fija y avisan con `0x12`) o como sensor de presencia (LOW = presencia, reportada con `0x14`) que condiciona una salida (tarjeta, PIN, QR, RF, remota y llamada; "Probar" no). Sin `0x14` en 15 s el estado caduca a "sin presencia".
 - **Relevadores 1–4:** A0–A3 (PC0–PC3) a través de un **ULN2803**, así que se activan en **HIGH**.
-- **Libres:** D13, A4 y A5.
+- **D13:** LED piloto de la placa: dos destellos cortos (80 ms, separados 150 ms) cada 3 s mientras el firmware corre; si se queda fijo, el firmware se colgó. Al reiniciar, el bootloader también lo hace parpadear.
+- **Libres:** A4 y A5.
 - **SIM808 (apertura por llamada):** módulo GSM conectado a la SBC, no al ATmega (`GSM_PORT`, 9600 baudios; vacía = apagado). Fuente propia de 3.4–4.4 V con picos de 2 A y capacitor ≥ 1000 µF, tierra común con la SBC y conversión de nivel si su tarjeta no la trae. Raspberry Pi: adaptador USB con enlace fijo `/dev/sim808` (`install.sh --sim808-usb VID:PID` instala la regla udev `99-sim808.rules`); Orange Pi PC: `/dev/ttyS1` o `/dev/ttyS2` con el overlay `uart1`/`uart2` (a mano).
 - **Teclado Hikvision DS-K1802EK:** envía cada tecla como una ráfaga Wiegand de 4 bits (`*` = 0x0A, `#` = 0x0B). Si se teclea rápido llegan ráfagas juntas de 8, 12 o 16 bits, que el firmware separa.
 - **UART de la placa:**
@@ -95,14 +96,47 @@ Un cambio al protocolo toca el firmware, el documento y el daemon (`panel/backen
 - **Errores de la API:** `{"detail": "<texto en español>"}`.
 - **Nunca subir** bases SQLite, respaldos ni `.env`: tienen nombres reales y PIN en texto plano. El repositorio es **público**.
 
-## Estado (2026-11-26)
+## Infraestructura y despliegue (desde 2026-12-21)
+
+- **Producción:** `https://accesscore.cloud`.
+  - **VPS de la web y EMQX:**
+    - contenedor `accesscore-web` (imagen de GHCR) detrás del Traefik de Bluehost;
+    - EMQX como stack de Portainer, con `APP_URL=https://accesscore.cloud`;
+    - MQTTS en `mqtt.accesscore.cloud:8883`; paneles web en `emqx.accesscore.cloud` y `portainer.accesscore.cloud`;
+    - el servidor de la VPN de soporte.
+  - **VPS de la base de datos:** Supabase self-hosted en `https://supabase.accesscore.cloud`. La API y Studio comparten dominio; Studio pide usuario y contraseña.
+    - Solo corren Postgres, Auth, PostgREST, Meta, Studio y el gateway.
+    - Postgres no está expuesto a internet. Hay un respaldo diario con `pg_dump` en la misma VPS (falta copiarlo fuera).
+- **Despliegue de la web:** un push a `main` que toque `cloud/**` ejecuta `.github/workflows/deploy-cloud-vps.yml`, que hace lint y tipos, construye la imagen, la sube a GHCR y despliega por SSH con la llave forzada del usuario `deploy` (`cloud/infra/vps/deploy.sh`). Si la versión nueva no queda sana, regresa a la anterior. Para forzarlo sin cambios: `gh workflow run deploy-cloud-vps.yml --ref main`.
+  - Las variables `NEXT_PUBLIC_SUPABASE_*` del repositorio van dentro de la imagen.
+  - Los secretos del servidor viven en el `.env` de la VPS y nunca en el repositorio.
+- **Migraciones:** van **siempre a prod y a dev**.
+  - **Prod:** por un túnel SSH al contenedor `supabase-db` y `npx supabase db push --db-url …`. La contraseña se lee del `.env` de la VPS sin mostrarla.
+  - **Dev:** `npx supabase db push --linked`.
+- **Dev:** Vercel + Supabase cloud (proyecto Access-Core-DEV), con una copia de los datos de antes de la migración. EMQX valida contra prod, así que los paneles vinculados en dev no tienen MQTT (falta decidir el ambiente de dev).
+- **Paneles:** `CLOUD_URL=https://accesscore.cloud` y `MQTT_URL=mqtts://mqtt.accesscore.cloud:8883` en `/etc/acceso/cloud.env`.
+- **VPN de soporte (WireGuard):**
+  - **Red:** `10.66.0.0/24`. El servidor es `.1`, la Mac del dueño `.2` y los paneles van desde `.10` (`ac-grutas-iii-01` = `10.66.0.10`). Puerto UDP `51820`.
+  - **Aislamiento:** solo la Mac entra a los paneles; los paneles no se ven entre sí ni entran a la VPS.
+  - **IP en la nube:** el agente reporta la IP de `wg0` (`panels.vpn_ip`), que el admin ve en la pestaña Paneles.
+  - **Alta de un panel:** la llave se genera en el panel, se agrega su `[Peer]` en el servidor y se recarga con `wg syncconf` (sin cortar a los demás).
+  - **Actualización remota:** `scp` del paquete y `sudo systemd-run --unit=acceso-actualizacion --wait ./deploy/install.sh`.
+- **Instalación estándar de paneles (Orange Pi PC + Armbian):** el procedimiento completo está en `docs/instalacion/` (HTML y PDF), **fuera de git**: contiene la contraseña estándar de Linux de los paneles. Resumen:
+  - usuario `admin`, hostname `ac-<instalación>-<nn>`;
+  - SSH solo con llave (sin root ni contraseña);
+  - `noatime` y sin actualizaciones automáticas de apt;
+  - paquetes en `~/panel_web/acceso-panel-AAAAMMDD/`;
+  - SIM808 USB con PL2303 (`install.sh --sim808-usb 067b:2303`).
+- **Nunca subir** a este repositorio público IPs de servidores, contraseñas, llaves ni el contenido de `docs/instalacion/`.
+
+## Estado (2026-12-22)
 
 - **Panel local:** terminado y en uso (PIN, permisos por método y abreviaturas). En `develop`, sin confirmar: esquema v7, agente `acceso-cloud`, página "Nube" y casilla "Permitir apertura remota".
 - **Plataforma en la nube (`cloud/`):**
   - **etapa 1 implementada** en `develop` (sin confirmar), con revisión por tarea y revisión final: Next.js 16 + Supabase + EMQX. Diseño en `docs/superpowers/specs/2026-10-26-plataforma-nube-design.md`, plan en `docs/superpowers/plans/2026-10-26-plataforma-nube-etapa1.md` y decisiones de Claude en `docs/superpowers/plans/2026-10-26-plataforma-nube-etapa1-decisiones.md`;
   - cuentas creadas con correo y contraseña (autoconfirmadas), sin invitaciones;
   - **pruebas:** `cd cloud && npm test` (806), `npm run test:db` (645, pgTAP contra el Supabase local) y el E2E local `bash cloud/e2e/run_e2e.sh`; despliegue en `cloud/docs/despliegue.md`;
-  - **pendiente del dueño:** confirmar los commits; aplicar en Access-Core-DEV las migraciones que faltan (`sync`, `notify`, `tenant_admin_guard`, `conflicts_review`, `claim_panel_neutral_author`, `control_button_panels`, `panel_commands`, `api_keys`, `remote_open`, `logs_listen_retention`, `revoke_panel_cleanup`, `deleted_rows_purge`, `api_key_rate_limit`, `delete_installation`, `api_batch`, `orphan_panel_rows_cleanup` y `phones_calls`), alinear su historial y configurar Auth; Vercel y el servidor de EMQX.
+  - **despliegue:** ver "Infraestructura y despliegue". Las migraciones están aplicadas en prod (self-hosted) y en dev hasta `panel_vpn_ip`.
   - **Controles por panel, actualizar logs y prueba de salidas** (diseño `docs/superpowers/specs/2026-10-30-controles-por-panel-logs-y-prueba-de-salidas-design.md`, plan en `docs/superpowers/plans/2026-10-30-controles-por-panel-logs-y-prueba-de-salidas.md`), implementado en `develop` sin confirmar:
     - **controles por panel:** cada botón se vincula por panel (`control_button_panels`, con `output_index` por panel; `control_buttons` ya no lo tiene) y cada panel recibe solo sus botones. La migración vincula cada botón vivo a los paneles reclamados, importando, en revisión o activos de su instalación (no a los revocados ni a los pendientes). El esquema local pasó a v7 con la etapa 3;
     - **"Actualizar logs"** en la página de logs de la nube: publica `upload_logs` en `acc/<code>/cmd` y el agente sube los logs pendientes al momento (`panels.logs_uploaded_at`, `installations.logs_requested_at`);
@@ -120,7 +154,7 @@ Un cambio al protocolo toca el firmware, el documento y el daemon (`panel/backen
     - migración `20261109195504_logs_listen_retention.sql` (sin variables nuevas). Orden de despliegue: primero la nube, después el paquete del panel; un panel anterior no escucha ni borra por orden de la nube;
   - **Eliminar instalación** (solo admin, zona de peligro en la pestaña Paneles; implementado en `develop` sin confirmar): `public.delete_installation` borra físicamente todos sus datos en la nube y sus paneles; el panel recibe 401, conserva su base local y vuelve a registrarse como pendiente. La API pública no elimina instalaciones.
   - **Cambiar contraseña sin correo** (diseño `docs/superpowers/specs/2026-12-21-cambiar-contrasena-usuario-design.md`, plan `docs/superpowers/plans/2026-12-21-cambiar-contrasena-usuario.md`), en `develop` sin confirmar: el admin del tenant (solo miembros exclusivos del tenant) y el súper admin (cualquier usuario, desde Tenants → Usuarios) ponen la contraseña y se cierran las sesiones; migración `20261221053325_auth_revoke_user_sessions.sql`; primero la base y después la web;
-  - **Lotes de la API** (diseño `docs/superpowers/specs/2026-11-24-api-lotes-design.md`, solicitud de WEADMI), implementado en `develop` sin confirmar: `POST /api/v1/installations/{id}/{holders,cards,controls}/batch` (hasta 200 elementos, resultado por elemento con el mismo status/code/message que el endpoint individual, `idempotency_key` por elemento en el mismo espacio que `Idempotency-Key`, una revisión y un aviso por lote, un lote = una petición para el límite) y búsqueda `GET .../cards?codes=` y `.../controls?rf_codes=`. Migración `20261124050849_api_batch.sql` (modo lote en `bump_revision` con el encabezado `x-acc-batch`, `api_batch_begin`/`api_batch_end`, trabajo `api-batches-expire`); el pull ya no parte un grupo de filas con la misma revisión. La huella de idempotencia usa JSON canónico (acepta la anterior). Sin variables nuevas; primero la base y después Vercel;
+  - **Lotes de la API** (diseño `docs/superpowers/specs/2026-11-24-api-lotes-design.md`, solicitud de WEADMI), implementado en `develop` sin confirmar: `POST /api/v1/installations/{id}/{holders,cards,controls}/batch` (hasta 200 elementos, resultado por elemento con el mismo status/code/message que el endpoint individual, `idempotency_key` por elemento en el mismo espacio que `Idempotency-Key`, una revisión y un aviso por lote, un lote = una petición para el límite) y búsqueda `GET .../cards?codes=` y `.../controls?rf_codes=`. Migración `20261124050849_api_batch.sql` (modo lote en `bump_revision` con el encabezado `x-acc-batch`, `api_batch_begin`/`api_batch_end`, trabajo `api-batches-expire`); el pull ya no parte un grupo de filas con la misma revisión. La huella de idempotencia usa JSON canónico (acepta la anterior). Sin variables nuevas; primero la base y después la web;
   - **Apertura por llamada (SIM808)** (diseño `docs/superpowers/specs/2026-11-24-apertura-por-llamada-design.md`, plan `docs/superpowers/plans/2026-11-24-apertura-por-llamada.md`), implementado en `develop` sin confirmar:
     - panel: esquema v8, hilo `gsm` del daemon (`ATE0`, `AT+CLIP=1`, `AT+DDET=1`, `AT+CMEE=2`, y `AT+CCWA=0` opcional: si responde ERROR solo avisa en el journal), menú "Llamadas" (activar, modo "Una salida" que cuelga con `ATH` y abre sin contestar, o "Varias salidas" que contesta con `ATA` y espera la tecla 1–4 durante 8 s, salida predeterminada opcional, "Aperturas por minuto por número" 1–20, 3 por omisión, y estado del módulo), página "Teléfonos" (solo con el módulo activado; alta con el módulo apagado → 422 "Activa el módulo de llamadas para agregar teléfonos.") y casilla "Permitir llamada" (`allow_call`). Al desactivar el módulo (con confirmación) se borran los teléfonos locales. Logs: origen 6 "Llamada", motivos 12 "Teléfono desconocido" y 13 "Límite de llamadas", número completo en `credential_label`;
     - nube: migración `20261125025657_phones_calls.sql` (`phones`, `panel_call_settings`, `profile_panel_rules.allow_call`), pestañas Teléfonos y Llamadas (solo admin edita), API `/api/v1/.../phones`. El agente v8 manda `X-Acc-Schema: 8`; sin él la nube no envía `phones`, `call_settings` ni `allow_call` (y el snapshot de esas tablas responde 400). `phones` solo viaja a paneles v8 con el módulo activado;
@@ -138,14 +172,11 @@ Un cambio al protocolo toca el firmware, el documento y el daemon (`panel/backen
   - **Siguiente paso:** etapa 2B (webhooks).
 - **Desarrollo de la nube en la Mac:** Supabase local (`cd cloud && npx supabase start`), `cloud/.env.local` (ignorado). Si la web del panel ocupa el puerto 3000, la nube arranca en el 3001. El agente del panel se prueba con `CLOUD_URL=http://localhost:3001 MQTT_URL= CLOUD_CREDENTIALS_PATH=data/cloud.env .venv/bin/python -m acceso.cloud` desde `panel/backend`.
 - **Python en la placa:** `constraints.txt` fija `anyio` 4.15.1, que pide Python ≥ 3.10; confirmar la versión de la placa antes de instalar.
+- **Paneles instalados (2026-12-22):** Raspberry Pi (Lago Amadeo) y Orange Pi `ac-grutas-iii-01` (Grutas III, VPN `10.66.0.10`), los dos con el paquete `acceso-panel-20261222` (esquema v10) y el firmware de entradas (v2.3).
 - **Pendientes del dueño en hardware:**
   - probar el teclado real;
-  - instalar en la Orange Pi;
-  - correr `PRAGMA foreign_key_check` en la base de la placa antes de instalar el esquema v5;
-  - generar un paquete nuevo e instalarlo con `install.sh` (trae el `RuntimeDirectory` del socket del daemon);
-  - probar "Probar" desde la web local y desde la nube, con el reloj de la placa sincronizado (NTP);
-  - probar la apertura remota real en la placa (con NTP);
-  - probar "Escuchar" con la placa (web local y nube) y que el motivo 5 ya no se registre;
-  - probar el SIM808 en la placa (ver `panel/README.md`, "Apertura por llamada"): CLIP, colgado con `ATH`, contestar con `ATA` y teclas DTMF;
-  - probar el ZK-QR-500 con la placa (ver `panel/README.md`, "Códigos QR"), con el reloj sincronizado (NTP).
+  - probar las entradas en modo sensor con una fotocelda o un lazo real (ver `panel/README.md`);
+  - reconectar el adaptador PL2303 del SIM808 de la Raspberry (no aparece `/dev/sim808`) y probar CLIP, `ATH`, `ATA` y DTMF;
+  - probar el ZK-QR-500 con la placa (ver `panel/README.md`, "Códigos QR"), con el reloj sincronizado (NTP);
+  - fijar la IP de la Orange Pi en el sitio de grutas-III (de preferencia, una reserva en el router).
 - **Opcional ofrecido:** que `build_release.sh` no meta metadatos de macOS en el `.tar.gz`, que causan avisos inofensivos de `tar` en la placa.

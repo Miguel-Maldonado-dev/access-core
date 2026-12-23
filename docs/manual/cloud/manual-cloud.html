@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de AccessCore Cloud</title>
+<style>
+  @page { size: Letter; margin: 0; }
+  * { box-sizing: border-box; }
+  :root {
+    --ink: #12222b; --ink-soft: #1c3340; --paper: #eef2f4; --line: #d3dce1;
+    --text: #15232b; --muted: #55676f; --teal: #00d4b6; --signal: #0a6f5c; --warn: #9a5b00; --danger: #b42318;
+  }
+  body { margin: 0; font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); font-size: 10.5pt; line-height: 1.5; }
+  .pagina { width: 8.5in; min-height: 11in; padding: 0.75in 0.8in 0.8in; page-break-after: always; position: relative; }
+  .pagina:last-child { page-break-after: auto; }
+
+  /* Portada */
+  .portada { padding: 0; background: var(--ink); color: #fff; display: flex; flex-direction: column; }
+  .portada .arriba { padding: 1.1in 0.9in 0; flex: 1; }
+  .portada .logo { width: 3.1in; }
+  .portada h1 { font-size: 34pt; line-height: 1.1; margin: 0.9in 0 0.15in; font-weight: 700; letter-spacing: -0.5px; }
+  .portada .modelo { font-size: 15pt; color: var(--teal); font-weight: 600; margin: 0; }
+  .portada .resumen { max-width: 5in; color: rgba(255,255,255,.72); font-size: 11.5pt; margin-top: 0.25in; }
+  .portada .franja { height: 0.55in; background: var(--teal); }
+  .portada .pie { padding: 0.25in 0.9in 0.45in; display: flex; justify-content: space-between; align-items: center; color: rgba(255,255,255,.6); font-size: 9.5pt; }
+  .portada .pie img { height: 0.42in; border-radius: 9px; }
+
+  /* Páginas interiores */
+  .cabecera { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--teal); padding-bottom: 8px; margin-bottom: 18px; }
+  .cabecera .marca { background: var(--ink); padding: 6px 10px; border-radius: 4px; }
+  .cabecera .marca img { height: 18px; display: block; }
+  .cabecera span { color: var(--muted); font-size: 9pt; }
+  .numpag { position: absolute; bottom: 0.4in; right: 0.8in; color: var(--muted); font-size: 9pt; }
+
+  h2 { font-size: 17pt; color: var(--ink); margin: 0 0 10px; }
+  h3 { font-size: 11.5pt; color: var(--ink); margin: 16px 0 5px; }
+  p { margin: 5px 0; }
+  ul, ol { margin: 5px 0 8px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; background: var(--paper); padding: 1px 4px; border-radius: 3px; }
+  pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: var(--paper); border-left: 4px solid var(--teal); padding: 7px 10px; margin: 6px 0 9px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; font-size: 9.6pt; }
+  th { background: var(--ink); color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f7f9fa; }
+  .nota, .cuidado, .peligro { border-radius: 5px; padding: 7px 10px; margin: 9px 0; page-break-inside: avoid; }
+  .nota { background: #e8f8f5; border-left: 4px solid var(--signal); }
+  .cuidado { background: #fff6e0; border-left: 4px solid var(--warn); }
+  .peligro { background: #fdecec; border-left: 4px solid var(--danger); }
+  figure { margin: 8px 0 12px; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { color: var(--muted); font-size: 9pt; margin-top: 5px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .check li { list-style: none; margin-left: -18px; }
+  .check li::before { content: "☐  "; }
+  .led { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .indice li { margin: 4px 0; }
+  figure img { box-shadow: 0 1px 3px rgba(18,34,43,.12); }
+  .rol { display:inline-block; font-size:8.5pt; font-weight:600; padding:1px 7px; border-radius:10px; margin-left:6px; vertical-align:middle; }
+  .rol-a { background:#12222b; color:#fff; }
+  .rol-t { background:#e8f8f5; color:#0a6f5c; border:1px solid #0a6f5c; }
+</style>
+
+</head>
+<body>
+<section class="pagina portada">
+  <div class="arriba">
+    <img class="logo" src="img/AccessCore-logo.png" alt="AccessCore">
+    <h1>Manual de AccessCore Cloud</h1>
+    <p class="modelo">Portal para administradores y técnicos</p>
+    <p class="resumen">Instalaciones, paneles, residentes, credenciales, perfiles de acceso, llamadas, códigos QR, registros, usuarios y llaves de API en accesscore.cloud.</p>
+  </div>
+  <div class="franja"></div>
+  <div class="pie"><span>accesscore.cloud · Versión 1.0 · Diciembre 2026</span><img src="img/AccessCore-icono.png" alt=""></div>
+</section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>Contenido</h2>
+<ol class="indice">
+  <li>Roles: administrador y técnico</li><li>Inicio de sesión</li><li>Tenant e instalaciones</li><li>Paneles</li>
+  <li>Titulares</li><li>Tarjetas</li><li>Controles</li><li>Perfiles de acceso</li><li>Salidas</li>
+  <li>Teléfonos y llamadas</li><li>Códigos QR</li><li>Logs</li><li>Conflictos</li><li>Usuarios del tenant</li><li>Llaves de API</li>
+</ol>
+<div class="nota">Las capturas son de un entorno de demostración con datos ficticios: tenant "Instalador Demo", instalación "Fraccionamiento Demo".</div>
+
+<div class="numpag">2</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>1. Roles: administrador y técnico</h2>
+<p>Cada usuario pertenece a un <b>tenant</b> (la empresa instaladora o administradora) con uno de dos roles. En este manual cada función lleva la marca del rol que puede usarla: <span class="rol rol-a">Admin</span> solo administrador; <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span> ambos.</p>
+<table>
+  <tr><th style="width:34%">Puede…</th><th style="width:14%">Admin</th><th style="width:14%">Técnico</th></tr>
+  <tr><td>Ver instalaciones, paneles y logs</td><td>Sí</td><td>Sí</td></tr>
+  <tr><td>Titulares, tarjetas, controles, perfiles, teléfonos, salidas y QR</td><td>Sí</td><td>Sí</td></tr>
+  <tr><td>Probar salidas y actualizar logs</td><td>Sí</td><td>Sí</td></tr>
+  <tr><td>Vincular, revocar y quitar paneles; ver la IP de la VPN</td><td>Sí</td><td>No</td></tr>
+  <tr><td>Ajustes de llamadas y de QR</td><td>Sí</td><td>No (solo lectura)</td></tr>
+  <tr><td>Borrar logs y eliminar una instalación</td><td>Sí</td><td>No</td></tr>
+  <tr><td>Usuarios del tenant y llaves de API</td><td>Sí</td><td>No</td></tr>
+</table>
+<div class="numpag">3</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>2. Inicio de sesión</h2>
+<figure><img src="img/01-login.png" alt="Figura 1. Inicio de sesión en accesscore.cloud." style="max-width:74%; max-height:5.4in"><figcaption>Figura 1. Inicio de sesión en accesscore.cloud.</figcaption></figure>
+<ol>
+  <li>Abre <code>https://accesscore.cloud</code> y entra con tu correo y contraseña.</li>
+  <li>Si olvidaste la contraseña, usa <b>¿Olvidaste tu contraseña?</b> o pide a un administrador de tu tenant que te asigne una nueva.</li>
+</ol>
+<h2 style="margin-top:14px">3. Tenant e instalaciones <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/02-inicio.png" alt="Figura 2. Tus tenants y tu rol en cada uno." style="max-width:100%; max-height:5.4in"><figcaption>Figura 2. Tus tenants y tu rol en cada uno.</figcaption></figure>
+
+<div class="numpag">4</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>3. Tenant e instalaciones (continuación)</h2>
+<figure><img src="img/03-instalaciones.png" alt="Figura 3. Instalaciones del tenant." style="max-width:100%; max-height:5.4in"><figcaption>Figura 3. Instalaciones del tenant.</figcaption></figure>
+<ul>
+  <li><b>Inicio</b> muestra los tenants a los que perteneces y tu rol. Entra al tenant para ver sus <b>Instalaciones</b>; el administrador ve además las pestañas <b>Usuarios</b> y <b>API</b>.</li>
+  <li>Una <b>instalación</b> es un fraccionamiento o edificio. Agrupa sus paneles y comparte titulares, tarjetas, controles, perfiles, teléfonos y QR entre todos ellos.</li>
+  <li><b>Nueva instalación</b> <span class="rol rol-a">Admin</span>: escribe el nombre y crea. <b>Renombrar</b> cambia el nombre.</li>
+  <li>Dentro de la instalación, las pestañas: Paneles, Titulares, Tarjetas, QR, Teléfonos, Controles, Perfiles, Salidas, Llamadas, Logs y Conflictos.</li>
+</ul>
+
+<div class="numpag">5</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>4. Paneles</h2>
+<figure><img src="img/05-paneles.png" alt="Figura 4. Paneles de la instalación (vista de administrador)." style="max-width:100%; max-height:5.4in"><figcaption>Figura 4. Paneles de la instalación (vista de administrador).</figcaption></figure>
+<div class="numpag">6</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h3>Vincular un panel <span class="rol rol-a">Admin</span></h3>
+<ol>
+  <li>En la web local del panel, página <b>Nube</b>, copia el <b>identificador</b> (<code>PNL-XXXX-XXXX</code>) y el <b>código de vinculación</b> (8 caracteres, botón Mostrar).</li>
+  <li>Escríbelos en <b>Vincular panel</b> y presiona el botón.</li>
+  <li>Si la instalación no tenía datos, el panel queda <b>Activo</b>. Si ya tenía, queda <b>En revisión</b>: aparece un enlace para revisar la importación y elegir qué datos del panel se suben a la nube. Hasta terminar, los cambios hechos en el panel se perderán.</li>
+</ol>
+<h3>La tabla de paneles <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h3>
+<ul>
+  <li><b>Estado:</b> Activo, En revisión, Revocado… · <b>Conexión:</b> En línea / Fuera de línea.</li>
+  <li><b>Última sincronización</b> y <b>Revisión</b> ("82 de 82"): cuántos cambios de la nube ya aplicó el panel. <b>Atrasado</b> indica que le faltan cambios (normal si está fuera de línea).</li>
+  <li><b>Versión</b> del software del panel e <b>IP VPN</b> <span class="rol rol-a">Admin</span>: dirección del panel en la VPN de soporte.</li>
+</ul>
+<h3>Revocar y quitar <span class="rol rol-a">Admin</span></h3>
+<ul>
+  <li><b>Revocar</b> desconecta el panel de la nube: deja de sincronizar y sigue funcionando en modo local. Úsalo al retirar o reemplazar un equipo.</li>
+  <li><b>Quitar</b> (solo en paneles revocados) lo oculta de la lista. Sus logs se conservan hasta que caducan. Si el equipo vuelve a conectarse, aparecerá como pendiente para reclamarlo de nuevo.</li>
+  <li><b>Zona de peligro → Eliminar instalación</b> borra todos los datos de la instalación en la nube. No se puede deshacer.</li>
+</ul>
+
+<div class="numpag">7</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>4. Paneles (continuación)</h2>
+<figure><img src="img/25-tecnico-paneles.png" alt="Figura 5. La misma página para el técnico: solo consulta." style="max-width:100%; max-height:5.4in"><figcaption>Figura 5. La misma página para el técnico: solo consulta.</figcaption></figure>
+<div class="numpag">8</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>5. Titulares <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/08-titulares.png" alt="Figura 6. Titulares de la instalación." style="max-width:92%; max-height:5.4in"><figcaption>Figura 6. Titulares de la instalación.</figcaption></figure>
+<ul>
+  <li>Un titular es una <b>persona</b> o un <b>domicilio</b>. A él se ligan tarjetas, controles, teléfonos y QR.</li>
+  <li><b>Buscar</b> filtra por nombre, departamento o dirección. En cada fila: <b>Teléfonos</b>, <b>Editar</b> y <b>Borrar</b>.</li>
+</ul>
+
+<div class="numpag">9</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+
+<h2>5. Titulares (continuación)</h2>
+<figure><img src="img/09-titular-alta.png" alt="Figura 7. Alta de un titular." style="max-width:100%; max-height:5.4in"><figcaption>Figura 7. Alta de un titular.</figcaption></figure>
+<ul>
+  <li>Llena nombre, tipo, departamento, dirección y notas, y elige sus <b>perfiles de acceso</b>.</li>
+  <li><b>PIN</b> (opcional, 4 a 6 dígitos, único): <b>Generar</b> crea uno al azar y <b>Mostrar PIN</b> lo enseña antes de guardar. El PIN se guarda cifrado y no aparece en los registros.</li>
+</ul>
+
+<div class="numpag">10</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>6. Tarjetas <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/10-tarjetas.png" alt="Figura 8. Tarjetas por titular." style="max-width:100%; max-height:5.4in"><figcaption>Figura 8. Tarjetas por titular.</figcaption></figure>
+<ul>
+  <li><b>Nueva tarjeta:</b> titular, número impreso (en decimal) y descripción. Filtra por titular o busca por código.</li>
+  <li>Si no conoces el número, pásala por un lector del panel y consulta <b>Logs</b> (motivo "Tarjeta desconocida").</li>
+</ul>
+
+<div class="numpag">11</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>7. Controles <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/11-controles.png" alt="Figura 9. Controles RF y la salida de cada botón por panel." style="max-width:100%; max-height:5.4in"><figcaption>Figura 9. Controles RF y la salida de cada botón por panel.</figcaption></figure>
+<ul>
+  <li>Cada control pertenece a un titular y tiene hasta 4 botones. Cada botón se vincula <b>por panel</b> a una salida: un mismo control puede abrir la pluma de entrada en un panel y la de salida en otro.</li>
+  <li>El código RF de cada botón se obtiene con <b>Escuchar</b> (el panel debe estar en línea): presiona el botón del control dentro de 10 s.</li>
+</ul>
+<div class="numpag">12</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>8. Perfiles de acceso <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/12-perfiles.png" alt="Figura 10. Perfiles de acceso de la instalación." style="max-width:100%; max-height:5.4in"><figcaption>Figura 10. Perfiles de acceso de la instalación.</figcaption></figure>
+<p>Un perfil define qué puede abrir un titular. Se crea una vez y se asigna a muchos titulares (por ejemplo "Residentes", "Vigilancia", "Visitas horario diurno").</p>
+
+<div class="numpag">13</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>8. Perfiles de acceso (continuación)</h2>
+<figure><img src="img/13-perfil-reglas.png" alt="Figura 11. Edición de un perfil." style="max-width:92%; max-height:5.4in"><figcaption>Figura 11. Edición de un perfil.</figcaption></figure>
+<div class="numpag">14</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>8. Perfiles de acceso (continuación)</h2>
+<figure><img src="img/13b-perfil-reglas-por-panel.png" alt="Figura 12. Reglas del perfil por panel." style="max-width:92%; max-height:5.4in"><figcaption>Figura 12. Reglas del perfil por panel.</figcaption></figure>
+<table>
+  <tr><th style="width:30%">Regla (por panel)</th><th>Qué controla</th></tr>
+  <tr><td>Salidas</td><td>Qué salidas de ese panel puede abrir (S1–S4).</td></tr>
+  <tr><td>Lectores: Tarjeta / PIN / QR</td><td>Qué métodos acepta cada lector (L1–L4).</td></tr>
+  <tr><td>Control RF / Apertura remota / Llamada</td><td>Si puede abrir con su control, desde la app (API) o llamando.</td></tr>
+  <tr><td>Días y horario</td><td>Cuándo aplica. "Sin acceso en este panel" desactiva el perfil en ese panel.</td></tr>
+</table>
+<p>Al final del editor, <b>Titulares con este perfil</b> lista y permite agregar titulares.</p>
+<div class="numpag">15</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>9. Salidas <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/14-salidas.png" alt="Figura 13. Salidas de un panel." style="max-width:100%; max-height:5.4in"><figcaption>Figura 13. Salidas de un panel.</figcaption></figure>
+<ul>
+  <li>Para cada panel: <b>Habilitada</b>, <b>Alias</b>, <b>duración del pulso</b> y <b>lectores que la abren</b> (normalmente un lector por salida).</li>
+  <li><b>Guardar</b> envía el cambio al panel. <b>Probar</b> activa la salida a distancia (el panel debe estar en línea y con la hora correcta); queda en Logs con el origen "Prueba".</li>
+</ul>
+
+<div class="numpag">16</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>10. Teléfonos y llamadas</h2>
+<figure><img src="img/15-telefonos.png" alt="Figura 14. Teléfonos registrados." style="max-width:100%; max-height:5.4in"><figcaption>Figura 14. Teléfonos registrados.</figcaption></figure>
+<ul>
+  <li><b>Teléfonos</b> <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span>: números de 10 dígitos por titular. Solo se envían a los paneles con el módulo de llamadas activado.</li>
+</ul>
+
+<div class="numpag">17</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>10. Teléfonos y llamadas (continuación)</h2>
+<figure><img src="img/16-llamadas.png" alt="Figura 15. Ajustes de llamadas por panel." style="max-width:100%; max-height:5.4in"><figcaption>Figura 15. Ajustes de llamadas por panel.</figcaption></figure>
+<ul>
+  <li><b>Llamadas</b> <span class="rol rol-a">Admin</span>: por panel, activar el módulo y elegir el modo: <b>Una salida</b> (cuelga sin contestar y abre; no se cobra) o <b>Varias salidas</b> (contesta y espera la tecla 1–4; se cobra a quien llama), la salida y las <b>aperturas por minuto por número</b>. El técnico lo ve en solo lectura.</li>
+  <li>El titular necesita un perfil con <b>Llamada</b> permitida en ese panel.</li>
+</ul>
+<div class="cuidado">El identificador de llamada se puede falsificar: es un método de menor seguridad que la tarjeta o el PIN.</div>
+<div class="numpag">18</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>11. Códigos QR <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/17-qr.png" alt="Figura 16. Códigos QR y sus ajustes." style="max-width:92%; max-height:5.4in"><figcaption>Figura 16. Códigos QR y sus ajustes.</figcaption></figure>
+<ul>
+  <li>Cada QR es de un titular (anfitrión) y abre solo donde su perfil lo permite y en lectores con <b>QR</b> habilitado. Estado: Vigente, Pendiente, Vencido o Revocado.</li>
+  <li><b>Ajustes de QR</b> <span class="rol rol-a">Admin</span>: dígito inicial de los códigos y máximo de QR vigentes.</li>
+</ul>
+
+<div class="numpag">19</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+
+<h2>11. Códigos QR (continuación)</h2>
+<figure><img src="img/18-qr-alta.png" alt="Figura 17. Alta de un QR." style="max-width:100%; max-height:5.4in"><figcaption>Figura 17. Alta de un QR.</figcaption></figure>
+<ul>
+  <li><b>Nuevo QR:</b> anfitrión, etiqueta (por ejemplo "Visita Juan"), vigencia en hora de México y <b>usos por lector</b> (un QR de 1 uso abre una vez en la entrada y una vez en la salida).</li>
+  <li><b>Ver QR</b> muestra la imagen para enviarla; <b>Revocar</b> lo anula. No se editan: se revoca y se crea otro.</li>
+</ul>
+<div class="cuidado">Un QR se puede fotografiar y reenviar: usa vigencias cortas y pocos usos.</div>
+<div class="numpag">20</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>12. Logs <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/19-logs.png" alt="Figura 18. Logs de acceso con filtros." style="max-width:100%; max-height:5.4in"><figcaption>Figura 18. Logs de acceso con filtros.</figcaption></figure>
+<ul>
+  <li>Filtra por fecha, panel, titular, resultado y origen; <b>Limpiar</b> quita los filtros.</li>
+  <li><b>Actualizar logs</b> pide a los paneles en línea que suban sus registros pendientes al momento.</li>
+  <li><b>Borrar logs</b> <span class="rol rol-a">Admin</span>: borra los registros de la instalación en la nube y en los paneles.</li>
+  <li>Se conservan 30 días. Motivos frecuentes: tarjeta/PIN/QR desconocido, sin permiso, método no permitido en este lector, PIN bloqueado, QR fuera de vigencia o ya usado, sin presencia en el sensor, teléfono desconocido.</li>
+</ul>
+
+<div class="numpag">21</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>13. Conflictos <span class="rol rol-a">Admin</span><span class="rol rol-t">Técnico</span></h2>
+<figure><img src="img/20-conflictos.png" alt="Figura 19. Conflictos de sincronización (vacío cuando todo está en orden)." style="max-width:100%; max-height:5.4in"><figcaption>Figura 19. Conflictos de sincronización (vacío cuando todo está en orden).</figcaption></figure>
+<p>Si un dato se modificó al mismo tiempo en la nube y en un panel sin conexión, aquí aparece para revisarlo. La versión de la nube prevalece; revisa y marca el conflicto como resuelto.</p>
+<div class="numpag">22</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>14. Usuarios del tenant <span class="rol rol-a">Admin</span></h2>
+<figure><img src="img/21-usuarios.png" alt="Figura 20. Usuarios del tenant." style="max-width:100%; max-height:5.4in"><figcaption>Figura 20. Usuarios del tenant.</figcaption></figure>
+<ul>
+  <li><b>Agregar usuario:</b> correo, rol (Administrador o Técnico) y contraseña. No se envía correo: entrega la contraseña por un medio seguro.</li>
+  <li>En cada usuario: <b>Hacer técnico / administrador</b>, <b>Cambiar contraseña</b> y <b>Quitar</b>. El tenant debe tener siempre al menos un administrador.</li>
+</ul>
+
+<div class="numpag">23</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+
+<h2>14. Usuarios del tenant (continuación)</h2>
+<figure><img src="img/23-cambiar-contrasena.png" alt="Figura 21. Cambiar la contraseña de un usuario." style="max-width:92%; max-height:5.4in"><figcaption>Figura 21. Cambiar la contraseña de un usuario.</figcaption></figure>
+<ul>
+  <li><b>Cambiar contraseña</b> asigna una nueva sin enviar correo y cierra las sesiones de ese usuario. Solo es posible para usuarios que pertenecen únicamente a tu tenant.</li>
+  <li>Tu propia contraseña se cambia con <b>¿Olvidaste tu contraseña?</b>.</li>
+</ul>
+<div class="numpag">24</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de AccessCore Cloud</span></div>
+<h2>15. Llaves de API <span class="rol rol-a">Admin</span></h2>
+<figure><img src="img/24-api.png" alt="Figura 22. Llaves de API del tenant." style="max-width:100%; max-height:5.4in"><figcaption>Figura 22. Llaves de API del tenant.</figcaption></figure>
+<ul>
+  <li>Las llaves permiten que otro sistema (por ejemplo, la app del fraccionamiento) administre titulares, tarjetas, controles, QR y haga aperturas remotas a través de la API.</li>
+  <li><b>Nueva llave:</b> nombre y límite de peticiones por minuto. El valor (<code>acc_…</code>) <b>se muestra una sola vez</b>: cópialo y guárdalo en un lugar seguro. Máximo 10 llaves vivas.</li>
+  <li>En cada llave: <b>Editar</b> el límite, <b>Rotar</b> (genera un valor nuevo e invalida el anterior) y <b>Revocar</b>.</li>
+  <li>La documentación está en <code>https://accesscore.cloud/docs/api</code>.</li>
+</ul>
+<div class="cuidado">Una llave actúa como administrador del tenant. No la compartas por chat ni la pongas en código público; si se filtra, revócala o rótala de inmediato.</div>
+<div style="margin-top:22px; background:var(--ink); border-radius:6px; padding:12px 18px; display:flex; justify-content:space-between; align-items:center;">
+  <img src="img/AccessCore-logo-h.png" alt="AccessCore" style="height:24px"><span style="color:rgba(255,255,255,.7); font-size:9.5pt">accesscore.cloud</span></div>
+<div class="numpag">25</div></section>
+</body>
+</html>

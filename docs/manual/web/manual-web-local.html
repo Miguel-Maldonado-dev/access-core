@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de la web local del panel AccessCore</title>
+<style>
+  @page { size: Letter; margin: 0; }
+  * { box-sizing: border-box; }
+  :root {
+    --ink: #12222b; --ink-soft: #1c3340; --paper: #eef2f4; --line: #d3dce1;
+    --text: #15232b; --muted: #55676f; --teal: #00d4b6; --signal: #0a6f5c; --warn: #9a5b00; --danger: #b42318;
+  }
+  body { margin: 0; font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); font-size: 10.5pt; line-height: 1.5; }
+  .pagina { width: 8.5in; min-height: 11in; padding: 0.75in 0.8in 0.8in; page-break-after: always; position: relative; }
+  .pagina:last-child { page-break-after: auto; }
+
+  /* Portada */
+  .portada { padding: 0; background: var(--ink); color: #fff; display: flex; flex-direction: column; }
+  .portada .arriba { padding: 1.1in 0.9in 0; flex: 1; }
+  .portada .logo { width: 3.1in; }
+  .portada h1 { font-size: 34pt; line-height: 1.1; margin: 0.9in 0 0.15in; font-weight: 700; letter-spacing: -0.5px; }
+  .portada .modelo { font-size: 15pt; color: var(--teal); font-weight: 600; margin: 0; }
+  .portada .resumen { max-width: 5in; color: rgba(255,255,255,.72); font-size: 11.5pt; margin-top: 0.25in; }
+  .portada .franja { height: 0.55in; background: var(--teal); }
+  .portada .pie { padding: 0.25in 0.9in 0.45in; display: flex; justify-content: space-between; align-items: center; color: rgba(255,255,255,.6); font-size: 9.5pt; }
+  .portada .pie img { height: 0.42in; border-radius: 9px; }
+
+  /* Páginas interiores */
+  .cabecera { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--teal); padding-bottom: 8px; margin-bottom: 18px; }
+  .cabecera .marca { background: var(--ink); padding: 6px 10px; border-radius: 4px; }
+  .cabecera .marca img { height: 18px; display: block; }
+  .cabecera span { color: var(--muted); font-size: 9pt; }
+  .numpag { position: absolute; bottom: 0.4in; right: 0.8in; color: var(--muted); font-size: 9pt; }
+
+  h2 { font-size: 17pt; color: var(--ink); margin: 0 0 10px; }
+  h3 { font-size: 11.5pt; color: var(--ink); margin: 16px 0 5px; }
+  p { margin: 5px 0; }
+  ul, ol { margin: 5px 0 8px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; background: var(--paper); padding: 1px 4px; border-radius: 3px; }
+  pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: var(--paper); border-left: 4px solid var(--teal); padding: 7px 10px; margin: 6px 0 9px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; font-size: 9.6pt; }
+  th { background: var(--ink); color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f7f9fa; }
+  .nota, .cuidado, .peligro { border-radius: 5px; padding: 7px 10px; margin: 9px 0; page-break-inside: avoid; }
+  .nota { background: #e8f8f5; border-left: 4px solid var(--signal); }
+  .cuidado { background: #fff6e0; border-left: 4px solid var(--warn); }
+  .peligro { background: #fdecec; border-left: 4px solid var(--danger); }
+  figure { margin: 8px 0 12px; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { color: var(--muted); font-size: 9pt; margin-top: 5px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .check li { list-style: none; margin-left: -18px; }
+  .check li::before { content: "☐  "; }
+  .led { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .indice li { margin: 4px 0; }
+  figure img { box-shadow: 0 1px 3px rgba(18,34,43,.12); }
+</style>
+
+</head>
+<body>
+<section class="pagina portada">
+  <div class="arriba">
+    <img class="logo" src="img/AccessCore-logo.png" alt="AccessCore">
+    <h1>Manual de la web local del panel</h1>
+    <p class="modelo">Configuración para el técnico instalador</p>
+    <p class="resumen">Salidas, entradas, permisos, titulares, credenciales, llamadas, registros y vinculación con AccessCore Cloud, paso a paso y con capturas de pantalla.</p>
+  </div>
+  <div class="franja"></div>
+  <div class="pie"><span>Tarjeta AC-44RF · Versión 1.0 · Diciembre 2026</span><img src="img/AccessCore-icono.png" alt=""></div>
+</section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>Contenido</h2>
+<ol class="indice">
+  <li>Acceso a la web local</li><li>Orden recomendado de configuración</li><li>Recorrido de la pantalla</li>
+  <li>Salidas</li><li>Entradas</li><li>Permisos</li><li>Titulares</li><li>Tarjetas</li><li>Controles RF</li>
+  <li>Códigos QR</li><li>Llamadas y teléfonos</li><li>Logs</li><li>Nube</li><li>Lista de entrega</li>
+</ol>
+<div class="nota">Las capturas son de un panel de demostración con datos ficticios ("Calle Ficticia 101", "Guardia Demo"). Los nombres de tu instalación serán otros.</div>
+
+<div class="numpag">2</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>1. Acceso a la web local</h2>
+<ol>
+  <li>Conecta tu computadora o celular a la misma red que el panel (o a la VPN de soporte).</li>
+  <li>Abre en el navegador <code>http://&lt;IP-del-panel&gt;:8080</code>.</li>
+  <li>Entra con el usuario <b>admin</b> y la contraseña del panel definida en la instalación.</li>
+</ol>
+<figure><img src="img/01-login.png" alt="Figura 1. Pantalla de inicio de sesión." style="width:72%"><figcaption>Figura 1. Pantalla de inicio de sesión.</figcaption></figure>
+<div class="cuidado">La sesión dura 12 horas. Usa <b>Cerrar sesión</b> (abajo del menú) al terminar, sobre todo en equipos compartidos.</div>
+<h2 style="margin-top:16px">2. Orden recomendado de configuración</h2>
+<ol>
+  <li><b>Salidas:</b> nombres, tiempos y lectores de cada relevador; probar cada una.</li>
+  <li><b>Entradas:</b> IN1/IN2 como botón o sensor.</li>
+  <li><b>Permisos:</b> perfiles de acceso (salidas, lectores, métodos y horario).</li>
+  <li><b>Titulares</b> con su permiso y, si aplica, PIN.</li>
+  <li><b>Tarjetas</b>, <b>Controles</b>, <b>QR</b> y <b>Llamadas/Teléfonos</b>.</li>
+  <li><b>Logs</b> para comprobar cada prueba y <b>Nube</b> para vincular.</li>
+</ol>
+<div class="numpag">3</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>3. Recorrido de la pantalla</h2>
+<figure><img src="img/03-titulares.png" alt="Figura 2. Pantalla principal (Titulares)." style="width:100%"><figcaption>Figura 2. Pantalla principal (Titulares).</figcaption></figure>
+<ul>
+  <li><b>Menú lateral:</b> todas las secciones. <b>Teléfonos</b> solo aparece cuando el módulo de llamadas está activado.</li>
+  <li><b>Arriba a la derecha:</b> fecha y hora del panel y estado de sincronización con la nube. Si el reloj no está sincronizado o la zona horaria no es la del sitio, aparece un aviso en ámbar: corrígelo antes de entregar (QR, pruebas desde la nube y aperturas remotas dependen de la hora).</li>
+  <li><b>Botón verde superior</b> de cada sección (<i>Nuevo titular</i>, <i>Nueva tarjeta</i>…): abre el formulario de alta.</li>
+  <li>En cada fila: <b>Editar</b> y <b>Borrar</b>. Borrar pide confirmación.</li>
+</ul>
+
+<div class="numpag">4</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>4. Salidas</h2>
+<p>Cada relevador de la tarjeta es una salida (Relay1 a Relay4 = S1 a S4).</p>
+<figure><img src="img/13-salidas.png" alt="Figura 3. Cada salida ligada a su lector (Relay1–Reader1, Relay2–Reader2…)." style="width:100%"><figcaption>Figura 3. Cada salida ligada a su lector (Relay1–Reader1, Relay2–Reader2…).</figcaption></figure>
+<ul>
+  <li><b>Habilitada:</b> una salida deshabilitada nunca abre (motivo "Sin salida").</li>
+  <li><b>Alias:</b> nombre que verán el administrador y la nube (por ejemplo "Pluma entrada").</li>
+  <li><b>Duración del pulso (ms):</b> cuánto tiempo se activa el relevador. Plumas y portones: 1000–3000 ms; chapas según el fabricante.</li>
+  <li><b>Lectores que la abren:</b> qué lectores (Reader1–4 = L1–L4) pueden accionar esta salida. Lo normal es <b>un lector por salida</b>: en el ejemplo, Relay1 se abre solo con Reader1, Relay2 con Reader2, y así sucesivamente. Marca dos lectores únicamente si un mismo acceso tiene dos lectores (por ejemplo, tarjeta y teclado en la misma pluma).</li>
+  <li><b>Guardar RelayN</b> guarda solo esa salida. <b>Probar RelayN</b> la activa una vez con su duración, sin tarjeta.</li>
+</ul>
+
+<div class="numpag">5</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>4. Salidas (continuación)</h2>
+<figure><img src="img/14-salidas-probar.png" alt="Figura 4. Resultado de “Probar”: la salida se activó." style="width:100%"><figcaption>Figura 4. Resultado de “Probar”: la salida se activó.</figcaption></figure>
+<div class="nota">“Probar” queda registrado en Logs con el origen <b>Prueba</b> y no lo bloquea el sensor de presencia.</div>
+<div class="numpag">6</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>5. Entradas</h2>
+<p>Configura las entradas físicas IN1 e IN2 de la tarjeta.</p>
+<figure><img src="img/15-entradas.png" alt="Figura 5. IN1 como botón de salida e IN2 como sensor de presencia." style="width:92%"><figcaption>Figura 5. IN1 como botón de salida e IN2 como sensor de presencia.</figcaption></figure>
+<h3>Modo botón de salida</h3>
+<ul>
+  <li>IN1 abre S1 e IN2 abre S2 directamente desde la tarjeta, aunque la computadora del panel esté apagada.</li>
+  <li>Ajusta la <b>duración del pulso</b> y el <b>antirrebote</b> (50 ms es lo normal para un botón).</li>
+</ul>
+<h3>Modo sensor de presencia</h3>
+<ul>
+  <li>Elige la <b>salida que condiciona</b>: esa salida solo abre si el sensor detecta presencia. Antirrebote recomendado: 200 ms.</li>
+  <li>El piloto muestra el estado en vivo: <span class="led" style="background:#0a6f5c"></span><b>Presencia</b> (la salida puede abrir), <span class="led" style="border:2px solid #55676f"></span><b>Libre</b> (no abre sin presencia) y <span class="led" style="background:#9a5b00"></span><b>Sin señal</b> (no llega la señal del sensor; no abre).</li>
+  <li>Coloca un vehículo frente al sensor y verifica que el piloto cambie a <b>Presencia</b> antes de entregar.</li>
+</ul>
+<div class="cuidado">Si aparece “<b>El ATmega no confirmó la configuración</b>”, la tarjeta tiene un firmware anterior: hay que actualizarlo. Mientras tanto las entradas siguen como botones.</div>
+<div class="numpag">7</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>6. Permisos</h2>
+<p>Un permiso es un perfil de acceso que luego se asigna a los titulares. Conviene crear pocos perfiles claros (por ejemplo "Residente completo", "Peatonal con PIN", "Servicio L-V 8-18").</p>
+<figure><img src="img/10-permisos.png" alt="Figura 6. Lista de permisos (S = salidas, L = lectores)." style="width:100%"><figcaption>Figura 6. Lista de permisos (S = salidas, L = lectores).</figcaption></figure>
+
+<div class="numpag">8</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<figure><img src="img/11-permisos-edicion.png" alt="Figura 7. Edición de un permiso." style="width:84%"><figcaption>Figura 7. Edición de un permiso.</figcaption></figure>
+<div class="numpag">9</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>6. Permisos (continuación)</h2>
+<table>
+  <tr><th style="width:30%">Campo</th><th>Qué controla</th></tr>
+  <tr><td>Salidas</td><td>Qué relevadores puede abrir el titular (Relay1–4 = S1–S4).</td></tr>
+  <tr><td>Lectores: Tarjeta / PIN / QR</td><td>Por cada lector, qué métodos acepta. Una tarjeta en un lector sin la casilla Tarjeta se rechaza con “Método no permitido en este lector”.</td></tr>
+  <tr><td>Permitir control RF</td><td>Que sus controles de 433 MHz abran (respetando salidas, días y horario).</td></tr>
+  <tr><td>Permitir llamada</td><td>Que pueda abrir llamando desde sus teléfonos registrados.</td></tr>
+  <tr><td>Permitir apertura remota</td><td>Que la app del fraccionamiento pueda abrir a su nombre desde la nube.</td></tr>
+  <tr><td>Días y horario</td><td>Cuándo aplica el permiso. Si "Hasta" es menor que "Desde", el horario cruza la medianoche.</td></tr>
+</table>
+<div class="nota">El permiso <b>0 “Acceso total”</b> viene de fábrica: úsalo solo para guardias o pruebas.</div>
+
+<div class="numpag">10</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>7. Titulares</h2>
+<p>Un titular es una <b>persona</b> o un <b>domicilio</b>; a él se ligan tarjetas, controles, teléfonos y QR.</p>
+<figure><img src="img/04-titulares-alta.png" alt="Figura 8. Alta de un titular." style="width:78%"><figcaption>Figura 8. Alta de un titular.</figcaption></figure>
+<ul>
+  <li>Llena nombre, tipo, departamento o dirección, y marca sus <b>permisos</b>.</li>
+  <li><b>PIN</b> (opcional, 4 a 6 dígitos, único por titular): usa <b>Generar</b> para crear uno al azar. El PIN nunca aparece en los registros.</li>
+</ul>
+<div class="numpag">11</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>8. Tarjetas</h2>
+<figure><img src="img/05-tarjetas.png" alt="Figura 9. Lista de tarjetas por titular." style="width:100%"><figcaption>Figura 9. Lista de tarjetas por titular.</figcaption></figure>
+<ul>
+  <li><b>Nueva tarjeta:</b> elige el titular y captura el <b>número impreso</b> en la tarjeta (en decimal).</li>
+  <li>Para conocer el número de una tarjeta sin impresión, pásala por un lector y búscalo en <b>Logs</b> (“Tarjeta desconocida”, columna Código).</li>
+  <li>Una tarjeta no puede usar un número del rango reservado a los códigos QR.</li>
+</ul>
+
+<div class="numpag">12</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>9. Controles RF</h2>
+<figure><img src="img/09-controles-escuchar.png" alt="Figura 10. Alta de un control con “Escuchar”." style="width:84%"><figcaption>Figura 10. Alta de un control con “Escuchar”.</figcaption></figure>
+<ol>
+  <li><b>Nuevo control</b>, elige el titular y una descripción.</li>
+  <li>En cada botón presiona <b>Escuchar</b> y, dentro de 10 s, presiona el botón del control: el código se llena solo.</li>
+  <li>Elige qué salida abre cada botón y guarda.</li>
+</ol>
+<div class="numpag">13</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>10. Códigos QR</h2>
+<figure><img src="img/06-qr.png" alt="Figura 11. Códigos QR y sus ajustes." style="width:100%"><figcaption>Figura 11. Códigos QR y sus ajustes.</figcaption></figure>
+<ul>
+  <li>Cada QR pertenece a un titular (anfitrión) y abre solo donde su permiso lo permite, en los lectores con la casilla <b>QR</b>.</li>
+  <li><b>Vigencia</b> (desde/hasta) y <b>usos por lector</b>: un QR de 1 uso abre una vez en la entrada y una vez en la salida.</li>
+  <li><b>Ver QR</b> muestra la imagen para enviarla a la visita; <b>Revocar</b> lo anula. Un QR no se edita: se revoca y se crea otro.</li>
+  <li><b>Ajustes de QR:</b> dígito inicial de los códigos (no cambiarlo después de entregar) y máximo de QR vigentes.</li>
+</ul>
+<div class="cuidado">Los QR dependen de la hora del panel: confirma que el reloj esté sincronizado.</div>
+
+<div class="numpag">14</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>11. Llamadas y teléfonos</h2>
+<figure><img src="img/12-llamadas.png" alt="Figura 12. Módulo de llamadas activado y estado del SIM808." style="width:100%"><figcaption>Figura 12. Módulo de llamadas activado y estado del SIM808.</figcaption></figure>
+<ul>
+  <li><b>Activar módulo</b> y elegir el modo:
+    <ul><li><b>Una salida:</b> el panel cuelga sin contestar y abre la salida elegida (no se cobra la llamada).</li>
+    <li><b>Varias salidas:</b> contesta y espera la tecla 1–4 durante 8 s (esa llamada sí se cobra a quien llama).</li></ul></li>
+  <li><b>Aperturas por minuto por número:</b> límite contra abusos (3 por omisión).</li>
+  <li><b>Estado del módulo:</b> debe decir registrado en la red y con señal. Si no, revisa el chip, la antena del SIM808 y su fuente.</li>
+</ul>
+
+<div class="numpag">15</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>11. Llamadas y teléfonos (continuación)</h2>
+<figure><img src="img/07-telefonos.png" alt="Figura 13. Teléfonos registrados (10 dígitos)." style="width:100%"><figcaption>Figura 13. Teléfonos registrados (10 dígitos).</figcaption></figure>
+<ul>
+  <li>En <b>Teléfonos</b> da de alta cada número (10 dígitos) con su titular. El titular necesita un permiso con <b>Permitir llamada</b>.</li>
+  <li>Al desactivar el módulo se borran los teléfonos del panel (si está vinculado, la nube los vuelve a enviar al reactivarlo).</li>
+</ul>
+<div class="cuidado">El identificador de llamada puede falsificarse: la llamada es un método de menor seguridad que la tarjeta o el PIN. Úsala con el límite por minuto y revisa los registros.</div>
+<div class="numpag">16</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>12. Logs</h2>
+<figure><img src="img/16-logs.png" alt="Figura 14. Registro de accesos con filtros." style="width:76%"><figcaption>Figura 14. Registro de accesos con filtros.</figcaption></figure>
+
+<div class="numpag">17</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>12. Logs (continuación)</h2>
+<p>Filtra por fecha, titular, resultado y origen. <b>Actualizar</b> recarga la lista. Los registros se conservan 30 días.</p>
+<table>
+  <tr><th style="width:36%">Motivo</th><th>Qué revisar</th></tr>
+  <tr><td>Tarjeta / PIN / control / QR desconocido</td><td>No está dado de alta (o se capturó otro número).</td></tr>
+  <tr><td>Sin permiso</td><td>El permiso del titular no cubre esa salida, día u horario.</td></tr>
+  <tr><td>Sin salida</td><td>La salida está deshabilitada o el lector no está ligado a ella.</td></tr>
+  <tr><td>Método no permitido en este lector</td><td>Falta la casilla Tarjeta / PIN / QR de ese lector en el permiso.</td></tr>
+  <tr><td>PIN bloqueado</td><td>5 PIN erróneos en 5 minutos: el lector se bloquea 5 minutos.</td></tr>
+  <tr><td>QR fuera de vigencia / ya usado</td><td>Vigencia o usos del QR; hora del panel.</td></tr>
+  <tr><td>Sin presencia en el sensor</td><td>La salida está condicionada por un sensor que no detectó presencia.</td></tr>
+  <tr><td>Teléfono desconocido / Límite de llamadas</td><td>Número no registrado u oculto / demasiadas aperturas por minuto.</td></tr>
+  <tr><td>Error UART</td><td>Falla de comunicación con la tarjeta: revisar el firmware y la conexión.</td></tr>
+</table>
+<div class="numpag">18</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>13. Nube</h2>
+<figure><img src="img/17-nube.png" alt="Figura 15. Identificador del panel y código de vinculación (panel sin vincular)." style="width:92%"><figcaption>Figura 15. Identificador del panel y código de vinculación (panel sin vincular).</figcaption></figure>
+<ol>
+  <li>La página muestra el <b>identificador del panel</b> (<code>PNL-XXXX-XXXX</code>) y el <b>código de vinculación</b>, oculto hasta presionar <b>Mostrar</b>. Si dice que aún no se generó la identidad, espera un minuto con el panel conectado a internet y recarga.</li>
+  <li>En <code>https://accesscore.cloud</code>, el administrador abre la instalación → <b>Paneles</b> → <b>Vincular panel</b> y captura ambos datos.</li>
+  <li>La página pasa a <b>Vinculado</b> (o <b>En revisión</b> si la instalación ya tenía datos: no hagas cambios en el panel hasta que el administrador termine la importación).</li>
+  <li>Ya vinculado, muestra la instalación, la última sincronización, los cambios pendientes y el último error.</li>
+</ol>
+<div class="cuidado">No escribas el código de vinculación en la etiqueta del equipo: es de un solo uso y permite vincular el panel a una instalación.</div>
+
+<div class="numpag">19</div></section>
+
+<section class="pagina"><div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual de la web local</span></div>
+<h2>14. Lista de entrega</h2>
+<ul class="check">
+  <li>Reloj sincronizado y sin aviso de zona horaria.</li>
+  <li>Cada salida con alias, duración y lectores; “Probar” funciona en todas.</li>
+  <li>Entradas en el modo correcto; si hay sensor, el piloto cambia a Presencia con un vehículo.</li>
+  <li>Permisos creados y asignados; un titular de prueba abre con tarjeta, PIN, control y QR donde corresponda.</li>
+  <li>Llamadas (si aplica): estado del módulo correcto y una llamada real abre.</li>
+  <li>Logs muestran cada prueba con el motivo esperado.</li>
+  <li>Panel vinculado en la nube y sincronizado.</li>
+  <li>Contraseña de la web local entregada al administrador por un medio seguro.</li>
+</ul>
+<div style="margin-top:18px; background:var(--ink); border-radius:6px; padding:12px 18px; display:flex; justify-content:space-between; align-items:center;">
+  <img src="img/AccessCore-logo-h.png" alt="AccessCore" style="height:24px"><span style="color:rgba(255,255,255,.7); font-size:9.5pt">accesscore.cloud</span></div>
+<div class="numpag">20</div></section>
+</body>
+</html>

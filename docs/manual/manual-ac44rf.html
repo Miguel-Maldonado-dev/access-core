@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de instalación AccessCore AC-44RF</title>
+<style>
+  @page { size: Letter; margin: 0; }
+  * { box-sizing: border-box; }
+  :root {
+    --ink: #12222b; --ink-soft: #1c3340; --paper: #eef2f4; --line: #d3dce1;
+    --text: #15232b; --muted: #55676f; --teal: #00d4b6; --signal: #0a6f5c; --warn: #9a5b00; --danger: #b42318;
+  }
+  body { margin: 0; font-family: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); font-size: 10.5pt; line-height: 1.5; }
+  .pagina { width: 8.5in; min-height: 11in; padding: 0.75in 0.8in 0.8in; page-break-after: always; position: relative; }
+  .pagina:last-child { page-break-after: auto; }
+
+  /* Portada */
+  .portada { padding: 0; background: var(--ink); color: #fff; display: flex; flex-direction: column; }
+  .portada .arriba { padding: 1.1in 0.9in 0; flex: 1; }
+  .portada .logo { width: 3.1in; }
+  .portada h1 { font-size: 34pt; line-height: 1.1; margin: 0.9in 0 0.15in; font-weight: 700; letter-spacing: -0.5px; }
+  .portada .modelo { font-size: 15pt; color: var(--teal); font-weight: 600; margin: 0; }
+  .portada .resumen { max-width: 5in; color: rgba(255,255,255,.72); font-size: 11.5pt; margin-top: 0.25in; }
+  .portada .franja { height: 0.55in; background: var(--teal); }
+  .portada .pie { padding: 0.25in 0.9in 0.45in; display: flex; justify-content: space-between; align-items: center; color: rgba(255,255,255,.6); font-size: 9.5pt; }
+  .portada .pie img { height: 0.42in; border-radius: 9px; }
+
+  /* Páginas interiores */
+  .cabecera { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--teal); padding-bottom: 8px; margin-bottom: 18px; }
+  .cabecera .marca { background: var(--ink); padding: 6px 10px; border-radius: 4px; }
+  .cabecera .marca img { height: 18px; display: block; }
+  .cabecera span { color: var(--muted); font-size: 9pt; }
+  .numpag { position: absolute; bottom: 0.4in; right: 0.8in; color: var(--muted); font-size: 9pt; }
+
+  h2 { font-size: 17pt; color: var(--ink); margin: 0 0 10px; }
+  h3 { font-size: 11.5pt; color: var(--ink); margin: 16px 0 5px; }
+  p { margin: 5px 0; }
+  ul, ol { margin: 5px 0 8px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; background: var(--paper); padding: 1px 4px; border-radius: 3px; }
+  pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: var(--paper); border-left: 4px solid var(--teal); padding: 7px 10px; margin: 6px 0 9px; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; font-size: 9.6pt; }
+  th { background: var(--ink); color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f7f9fa; }
+  .nota, .cuidado, .peligro { border-radius: 5px; padding: 7px 10px; margin: 9px 0; page-break-inside: avoid; }
+  .nota { background: #e8f8f5; border-left: 4px solid var(--signal); }
+  .cuidado { background: #fff6e0; border-left: 4px solid var(--warn); }
+  .peligro { background: #fdecec; border-left: 4px solid var(--danger); }
+  figure { margin: 8px 0 12px; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { color: var(--muted); font-size: 9pt; margin-top: 5px; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .check li { list-style: none; margin-left: -18px; }
+  .check li::before { content: "☐  "; }
+  .led { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .indice li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<section class="pagina portada">
+  <div class="arriba">
+    <img class="logo" src="img/AccessCore-logo.png" alt="AccessCore">
+    <h1>Manual de instalación y configuración</h1>
+    <p class="modelo">Tarjeta de control de acceso AC-44RF</p>
+    <p class="resumen">4 lectores Wiegand · 4 relevadores · receptor RF 433 MHz · 2 entradas configurables · SBC Orange Pi PC (H3) o Raspberry Pi 3B</p>
+  </div>
+  <div class="franja"></div>
+  <div class="pie">
+    <span>Guía para técnicos de campo · Versión 1.0 · Diciembre 2026</span>
+    <img src="img/AccessCore-icono.png" alt="">
+  </div>
+</section>
+
+<!-- CONTENIDO -->
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>Contenido</h2>
+  <ol class="indice">
+    <li>Qué es la AC-44RF</li>
+    <li>Especificaciones</li>
+    <li>Identificación de la tarjeta</li>
+    <li>Antes de instalar: seguridad y material</li>
+    <li>Montaje y alimentación</li>
+    <li>Conexión de lectores, teclados y lector QR</li>
+    <li>Conexión de relevadores (plumas, chapas y portones)</li>
+    <li>Entradas IN1 e IN2: botones de salida o sensores de presencia</li>
+    <li>Receptor RF 433 MHz y antena</li>
+    <li>Módulo de llamadas SIM808 (opcional)</li>
+    <li>Puesta en marcha del software</li>
+    <li>Configuración desde la web local</li>
+    <li>Vinculación con AccessCore Cloud</li>
+    <li>Indicadores LED</li>
+    <li>Pruebas de aceptación</li>
+    <li>Diagnóstico y solución de problemas</li>
+    <li>Mantenimiento</li>
+    <li>Hoja de instalación</li>
+  </ol>
+
+  <h2 style="margin-top:22px">1. Qué es la AC-44RF</h2>
+  <p>La AC-44RF es la tarjeta de control de acceso de AccessCore para fraccionamientos y edificios. Se monta debajo de una computadora de placa única (SBC), una <b>Orange Pi PC (H3)</b> o una <b>Raspberry Pi 3B</b>, conectada por el conector de 40 pines.</p>
+  <ul>
+    <li>El <b>microcontrolador ATmega328P</b> de la tarjeta lee los lectores, el receptor RF y las entradas, y acciona los relevadores.</li>
+    <li>La <b>SBC</b> recibe cada lectura, decide con su base de datos si la persona tiene permiso y ordena abrir. También ofrece la web local de configuración y se sincroniza con <b>AccessCore Cloud</b>.</li>
+    <li><b>Funciona sin internet:</b> los accesos se deciden en la tarjeta. La nube sirve para administrar a distancia, aperturas remotas, códigos QR y registros.</li>
+  </ul>
+  <div class="numpag">2</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>2. Especificaciones</h2>
+  <table>
+    <tr><th style="width:34%">Concepto</th><th>Valor</th></tr>
+    <tr><td>Alimentación</td><td>12 V CC en la bornera <b>12V / GND</b>. Convertidor a 5 V en la tarjeta para la SBC y la lógica (salida 5V / GND disponible).</td></tr>
+    <tr><td>Microcontrolador</td><td>ATmega328P a 16 MHz, conector ICSP para programación</td></tr>
+    <tr><td>Lectores</td><td>4 entradas Wiegand (26 y 34 bits): <b>12V, GND, W0 (D0), W1 (D1)</b>. Tarjeta, teclado PIN (Hikvision DS-K1802EK) y lector QR (ZK-QR-500)</td></tr>
+    <tr><td>Relevadores</td><td>4 × SONGLE SRD-12VDC-SL-C, contacto seco (capacidad nominal del relevador: 10 A @ 250 VCA / 30 VCD), con LED indicador (RLY1–RLY4). Recomendado para bajo voltaje; para corriente alterna, usar relevador auxiliar</td></tr>
+    <tr><td>Entradas</td><td>2 entradas (IN1, IN2), activas a GND. Configurables como botón de salida o sensor de presencia</td></tr>
+    <tr><td>Radiofrecuencia</td><td>Receptor RXB6 433 MHz con conector SMA para antena externa (controles de código fijo)</td></tr>
+    <tr><td>Comunicación con la SBC</td><td>UART 115200 bps por el conector de 40 pines (Orange Pi: UART3, <code>/dev/ttyS3</code>; Raspberry: <code>/dev/serial0</code>)</td></tr>
+    <tr><td>Otros</td><td>Conector I2C de expansión, LEDs PWR y SYS (piloto del firmware)</td></tr>
+    <tr><td>SBC compatible</td><td>Orange Pi PC (Allwinner H3) con Armbian · Raspberry Pi 3B con Raspberry Pi OS</td></tr>
+  </table>
+  <div class="cuidado"><b>Cargas inductivas:</b> chapas magnéticas, electroimanes y motores generan picos al apagarse. Usa un diodo (en CD) o un varistor/snubber (en CA) en paralelo con la carga para proteger los contactos del relevador.</div>
+
+  <div class="numpag">3</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>3. Identificación de la tarjeta</h2>
+  <figure>
+    <img src="img/diagrama-ac44rf.png" alt="Diagrama de borneras de la AC-44RF con la SBC" style="width:100%">
+    <figcaption>Figura 1. Borneras de la AC-44RF montada debajo de la SBC.</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:26%">Bornera</th><th style="width:30%">Terminales</th><th>Uso</th></tr>
+    <tr><td>POWER</td><td>12V · GND · 5V · GND</td><td><b>Entrada de 12 V</b> (12V/GND) y <b>salida de 5 V</b> (5V/GND) para accesorios de bajo consumo</td></tr>
+    <tr><td>SALIDA 1 a 4</td><td>NO · COM · NC · GND</td><td>Contactos del relevador de cada salida (S1–S4) y tierra de la tarjeta</td></tr>
+    <tr><td>LECTOR 1 a 4</td><td>12V · GND · W0 · W1</td><td>Entradas Wiegand: alimentación del lector y datos D0/D1</td></tr>
+    <tr><td>BOTONES</td><td>GND · GND · IN1 · IN2</td><td>Botones de salida o sensores de presencia (contacto entre IN y GND)</td></tr>
+  </table>
+  <div class="numpag">4</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <div class="dos">
+    <figure style="margin-top:0">
+      <img src="img/ac44rf-orangepi.png" alt="AC-44RF armada con Orange Pi PC" style="max-height:5.6in">
+      <figcaption>Figura 2. AC-44RF armada con la Orange Pi PC (H3).</figcaption>
+    </figure>
+    <div>
+      <h3 style="margin-top:0">Ubicación de los elementos</h3>
+      <table>
+        <tr><th>Zona</th><th>Elemento</th></tr>
+        <tr><td>Arriba</td><td>SBC Orange Pi PC: Ethernet, USB, HDMI, entrada de energía propia de la SBC</td></tr>
+        <tr><td>Arriba izquierda</td><td>Bornera de alimentación <b>12V · GND · 5V · GND</b> y convertidor de 12 V a 5 V</td></tr>
+        <tr><td>Izquierda</td><td>4 relevadores con sus borneras <b>SALIDA 1 a 4</b> (<b>NO · COM · NC · GND</b>)</td></tr>
+        <tr><td>Derecha</td><td>Lectores 1 a 4 (<b>12V · GND · W0 · W1</b>) y bornera de botones (<b>GND · GND · IN1 · IN2</b>)</td></tr>
+        <tr><td>Centro</td><td>ATmega328P, cristal de 16 MHz, botón de reinicio, conector ICSP</td></tr>
+        <tr><td>Centro abajo</td><td>Conector I2C y LEDs <b>RLY4 · RLY3 · RLY2 · RLY1 · SYS · PWR</b></td></tr>
+        <tr><td>Abajo</td><td>Receptor RF RXB6 y conector SMA de la antena</td></tr>
+      </table>
+      <div class="nota">Revisa siempre la serigrafía de la tarjeta antes de conectar: los nombres impresos junto a cada bornera mandan sobre este manual.</div>
+    </div>
+  </div>
+  <div class="numpag">5</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>4. Antes de instalar: seguridad y material</h2>
+  <div class="peligro"><b>Trabaja siempre sin energía.</b> Desconecta la fuente de 12 V y la alimentación de las cargas (plumas, chapas, motores) antes de cablear. Las cargas de 127/220 VCA <b>no se conectan directo</b> a los relevadores de la tarjeta: usa un relevador auxiliar (ver sección 7) instalado por personal calificado.</div>
+  <h3>Material</h3>
+  <ul>
+    <li>Tarjeta AC-44RF con SBC y microSD <b>High Endurance</b> ya preparada (ver el procedimiento de instalación del software).</li>
+    <li>Fuente de <b>12 V CC de 3 A o más</b> de buena calidad. Recomendado: respaldo con batería o mini UPS para soportar cortes de luz (un corte mientras la SD escribe es la causa más común de fallas).</li>
+    <li>Gabinete con ventilación, protegido de lluvia y sol directo.</li>
+    <li>Cable para lectores: multipar con malla (UTP blindado), máximo recomendado 100 m por lector en Wiegand.</li>
+    <li>Antena de 433 MHz con conector SMA, cable Ethernet y, si aplica, módulo SIM808 con su fuente propia.</li>
+    <li>Herramienta: desarmador plano chico, pinzas, multímetro.</li>
+  </ul>
+
+  <h2 style="margin-top:18px">5. Montaje y alimentación</h2>
+  <ol>
+    <li>Fija la tarjeta en el gabinete con separadores en los barrenos de las esquinas. No la apoyes directamente sobre metal.</li>
+    <li>Conecta la fuente de 12 V a la bornera <b>12V / GND</b> respetando la polaridad. La tarjeta alimenta a la SBC por el conector de 40 pines.</li>
+    <li>Conecta el cable Ethernet a la SBC (en sitio, con IP reservada en el router).</li>
+    <li>Energiza: debe encender <b>PWR</b>; después de unos segundos, <b>SYS</b> empieza a dar <b>dos destellos cada 3 s</b> (el firmware está corriendo).</li>
+  </ol>
+  <div class="cuidado">No alimentes la SBC al mismo tiempo por su propio conector de energía si ya recibe 5 V de la tarjeta, salvo que la tarjeta esté diseñada para ello. Usa una sola fuente.</div>
+  <div class="nota">La salida <b>5V / GND</b> de la bornera de alimentación puede usarse para accesorios de bajo consumo. Los lectores se alimentan con 12 V desde su propia bornera.</div>
+  <div class="numpag">6</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>6. Conexión de lectores, teclados y lector QR</h2>
+  <p>Cada lector se conecta a una bornera <b>LECTOR 1 a 4</b> con cuatro terminales:</p>
+  <table>
+    <tr><th>Terminal</th><th>Conexión</th><th>Color usual del lector</th></tr>
+    <tr><td>12V</td><td>Alimentación del lector</td><td>Rojo</td></tr>
+    <tr><td>GND</td><td>Tierra</td><td>Negro</td></tr>
+    <tr><td>W0</td><td>Wiegand D0</td><td>Verde</td></tr>
+    <tr><td>W1</td><td>Wiegand D1</td><td>Blanco</td></tr>
+  </table>
+  <ul>
+    <li><b>Lectores de tarjeta:</b> formato Wiegand 26 o 34 bits. Las tarjetas se dan de alta con el número impreso.</li>
+    <li><b>Teclado Hikvision DS-K1802EK:</b> envía cada tecla por Wiegand de 4 bits. El PIN se captura con <b>#</b> para enviar y <b>*</b> para borrar (de 4 a 6 dígitos).</li>
+    <li><b>Lector QR ZK-QR-500:</b> se conecta como un lector más, configurado a Wiegand 34. En la web hay que marcar la casilla <b>QR</b> de ese lector en los permisos.</li>
+    <li>Anota qué acceso es cada lector (L1 = entrada vehicular…): los permisos se asignan por lector.</li>
+  <li><b>Lectores de largo alcance:</b> si consumen más de lo que da la tarjeta, aliméntalos con una fuente aparte y une las tierras (GND común).</li>
+  </ul>
+
+  <div class="numpag">7</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>7. Conexión de relevadores</h2>
+  <p>Los cuatro relevadores (salidas <b>S1 a S4</b>) son contactos secos: no entregan voltaje, solo cierran o abren un circuito. Cada bornera <b>SALIDA 1 a 4</b> tiene, en este orden, <b>NO</b> (normalmente abierto), <b>COM</b> (común), <b>NC</b> (normalmente cerrado) y <b>GND</b> (tierra de la tarjeta). El LED <b>RLY1–RLY4</b> enciende mientras el relevador está activo y la duración se configura en <b>Salidas</b>.</p>
+  <table>
+    <tr><th>Equipo</th><th>Conexión típica</th></tr>
+    <tr><td>Pluma o portón (entrada de pulso)</td><td>COM y NO a la entrada de "abrir" o "push" del controlador del motor. Pulso de 1–3 s.</td></tr>
+    <tr><td>Chapa eléctrica (abre con voltaje)</td><td>Fuente de la chapa por COM → NO → chapa. Tiempo según el modelo.</td></tr>
+    <tr><td>Chapa magnética / electroimán (abre sin voltaje)</td><td>Fuente por COM → NC → electroimán: al activarse el relevador, se corta la energía y se abre.</td></tr>
+  </table>
+  <div class="cuidado"><b>Cargas de 127/220 VCA:</b> aunque el relevador soporta 250 VCA, se recomienda <b>no conectar alto voltaje a la tarjeta</b>. Usa un <b>relevador auxiliar</b> o contactor: el relevador de la tarjeta activa su bobina en bajo voltaje (p. ej. 12 VCD por COM → NO) y el alto voltaje va solo en los contactos del auxiliar.</div>
+  <div class="numpag">8</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>8. Entradas IN1 e IN2</h2>
+  <p>La bornera <b>BOTONES</b> tiene <b>GND · GND · IN1 · IN2</b>. Cada entrada se activa uniendo IN con GND (contacto seco). Desde la web local (<b>Entradas</b>) se elige el modo de cada una:</p>
+  <h3>Modo botón de salida (por omisión)</h3>
+  <ul>
+    <li>IN1 abre <b>S1</b> e IN2 abre <b>S2</b> directamente, aun si la SBC está apagada.</li>
+    <li>Configurable: duración del pulso (100–65000 ms, 3000 por omisión) y antirrebote (20–2000 ms, 50 por omisión).</li>
+    <li>Conexión: botón normalmente abierto entre IN y GND. Mantenerlo presionado no repite la apertura.</li>
+  </ul>
+  <h3>Modo sensor de presencia</h3>
+  <ul>
+    <li>Para fotoceldas o lazos magnéticos que cierran a GND (salida de relevador o colector abierto) cuando detectan un vehículo o persona.</li>
+    <li>La entrada se asigna a una salida: esa salida <b>solo abre si el sensor detecta presencia</b>. Si alguien pasa una tarjeta, PIN, QR, control o pide una apertura remota sin presencia, no se abre y el registro dice <b>"Sin presencia en el sensor"</b>.</li>
+    <li>Antirrebote recomendado: 200 ms. La web muestra un piloto con el estado: <span class="led" style="background:#0a6f5c"></span>Presencia, <span class="led" style="border:2px solid #55676f"></span>Libre, <span class="led" style="background:#9a5b00"></span>Sin señal.</li>
+    <li>El botón "Probar" de la web ignora el sensor (sirve para revisar el relevador).</li>
+  </ul>
+  <div class="cuidado">Las entradas son de bajo voltaje: <b>nunca</b> les conectes voltaje externo. Si el sensor entrega voltaje, usa su salida de relevador (contacto seco) entre IN y GND.</div>
+
+  <h2 style="margin-top:16px">9. Receptor RF 433 MHz y antena</h2>
+  <ul>
+    <li>Atornilla la antena de 433 MHz al conector SMA. Si el gabinete es metálico, saca la antena del gabinete con un cable de extensión.</li>
+    <li>Compatible con controles de código fijo. Para dar de alta un control: web local → <b>Controles</b> → <b>Escuchar</b>, y presiona el botón del control dentro de 10 s.</li>
+    <li>Alcance: depende de la antena y de obstáculos; colócala alta y lejos de motores y fuentes conmutadas.</li>
+  </ul>
+  <div class="numpag">9</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>10. Módulo de llamadas SIM808 (opcional)</h2>
+  <p>Permite abrir llamando desde un teléfono registrado. El módulo se conecta a la SBC, no a la tarjeta.</p>
+  <ul>
+    <li>Conexión por USB con un adaptador USB-serie (PL2303 o similar).</li>
+    <li><b>Fuente propia</b> de 3.4–4.4 V capaz de dar picos de 2 A, con capacitor de 1000 µF o más junto al módulo y tierra común con la SBC. Nunca lo alimentes de la misma fuente de 5 V de la SBC.</li>
+    <li>Chip con saldo o plan y señal en el sitio.</li>
+    <li>En la web: <b>Llamadas</b> → activar el módulo y elegir el modo: "Una salida" (cuelga sin contestar y abre) o "Varias salidas" (contesta y espera la tecla 1–4; esta llamada se cobra a quien llama). Luego <b>Teléfonos</b> y la casilla <b>Permitir llamada</b> en los permisos.</li>
+  </ul>
+
+  <h2 style="margin-top:16px">11. Puesta en marcha del software</h2>
+  <p>La microSD se prepara siguiendo el <b>procedimiento estándar de instalación del panel</b> (sistema operativo, usuario, red, paquete del panel y VPN de soporte). En campo solo se verifica:</p>
+  <ol>
+    <li>La SBC arranca (LED de la SBC encendido) y la tarjeta muestra <b>SYS</b> con doble destello.</li>
+    <li>La SBC tiene red: desde una computadora en la misma red abre <code>http://&lt;IP-del-panel&gt;:8080</code>.</li>
+    <li>El reloj está sincronizado (lo hace solo con internet). Es necesario para QR, aperturas remotas y "Probar".</li>
+  </ol>
+  <div class="nota">La IP del panel se recomienda <b>reservar en el router</b> del sitio con la MAC de la SBC (está en la etiqueta del gabinete).</div>
+
+  <h2 style="margin-top:16px">12. Configuración desde la web local</h2>
+  <p>Entra a <code>http://&lt;IP&gt;:8080</code> con el usuario y la contraseña del panel. Orden recomendado:</p>
+  <ol>
+    <li><b>Salidas:</b> nombre (alias) y duración de cada relevador, y qué lectores activan cada salida. Prueba cada una con <b>Probar</b>.</li>
+    <li><b>Entradas:</b> modo de IN1 e IN2 (botón o sensor) y sus tiempos.</li>
+    <li><b>Titulares:</b> personas o domicilios, con su PIN si usan teclado.</li>
+    <li><b>Tarjetas</b> y <b>Controles</b>: alta de credenciales por titular.</li>
+    <li><b>Permisos:</b> por titular, salidas (S1–S4), lectores (L1–L4) con casillas Tarjeta / PIN / QR, control RF, apertura remota, llamada, días y horario.</li>
+    <li><b>Logs:</b> revisa que cada prueba aparezca registrada.</li>
+  </ol>
+  <div class="numpag">10</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>13. Vinculación con AccessCore Cloud</h2>
+  <ol>
+    <li>En la web local abre <b>Nube</b>: verás el <b>identificador del panel</b> (<code>PNL-XXXX-XXXX</code>) y el <b>código de vinculación</b>.</li>
+    <li>En <code>https://accesscore.cloud</code>, el administrador entra a la instalación → <b>Paneles</b> → <b>Vincular panel</b> y captura los dos datos.</li>
+    <li>Si la instalación ya tenía datos, el panel queda <b>En revisión</b> hasta elegir qué importar; si no, queda <b>Vinculado</b>.</li>
+    <li>Desde ese momento, los cambios se sincronizan solos y se pueden hacer aperturas remotas, códigos QR y consultar registros desde la nube.</li>
+  </ol>
+  <div class="cuidado">El código de vinculación es de un solo uso y <b>no</b> se pega en la etiqueta del equipo. Para reemplazar una tarjeta dañada: en la nube, <b>Revocar</b> el panel viejo y luego <b>Quitar</b>; vincular el nuevo.</div>
+
+  <h2 style="margin-top:16px">14. Indicadores LED</h2>
+  <table>
+    <tr><th style="width:18%">LED</th><th>Estado</th><th>Significado</th></tr>
+    <tr><td>PWR</td><td>Encendido fijo</td><td>La tarjeta tiene alimentación</td></tr>
+    <tr><td>SYS</td><td>Dos destellos cada 3 s</td><td>El firmware del ATmega está funcionando</td></tr>
+    <tr><td>SYS</td><td>Fijo encendido o apagado</td><td>El firmware se detuvo: reinicia la tarjeta; si persiste, revisar firmware</td></tr>
+    <tr><td>SYS</td><td>Parpadeo rápido al encender</td><td>Arranque del ATmega (normal)</td></tr>
+    <tr><td>RLY1–RLY4</td><td>Encendido</td><td>El relevador de esa salida está activo (abriendo)</td></tr>
+  </table>
+
+  <div class="numpag">11</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2 >15. Pruebas de aceptación</h2>
+  <ul class="check">
+    <li>PWR encendido y SYS con doble destello.</li>
+    <li>La web local abre y pide usuario y contraseña.</li>
+    <li>Cada salida responde a <b>Probar</b> y su LED RLY enciende.</li>
+    <li>Cada lector: una tarjeta registrada abre la salida correcta; una no registrada se rechaza.</li>
+    <li>Teclado: un PIN válido abre; cinco PIN erróneos bloquean el lector 5 minutos.</li>
+    <li>Control RF: abre la salida asignada.</li>
+    <li>Botón de salida (IN1/IN2): abre con la duración configurada, incluso con la SBC apagada.</li>
+    <li>Sensor de presencia (si aplica): sin presencia no abre (registro "Sin presencia en el sensor"); con presencia abre.</li>
+    <li>Apertura remota y QR desde la nube (si está vinculado).</li>
+    <li>Corte de energía y regreso: todo vuelve a funcionar solo.</li>
+    <li>Sin internet: los accesos siguen funcionando.</li>
+  </ul>
+  <div class="numpag">12</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2>16. Diagnóstico y solución de problemas</h2>
+  <table>
+    <tr><th style="width:30%">Síntoma</th><th>Revisar</th></tr>
+    <tr><td>No enciende PWR</td><td>Fuente de 12 V, polaridad, fusible de la fuente, voltaje con multímetro en la bornera.</td></tr>
+    <tr><td>PWR encendido, SYS fijo</td><td>Presiona el botón de reinicio de la tarjeta. Si sigue fijo, el ATmega necesita revisión de firmware.</td></tr>
+    <tr><td>Un lector no lee</td><td>12 V en su bornera, W0/W1 no invertidos, formato Wiegand del lector (26/34), distancia y blindaje del cable.</td></tr>
+    <tr><td>La tarjeta se lee pero no abre</td><td>Logs: el motivo dice por qué (sin permiso, fuera de horario, método no permitido en el lector, sin presencia en el sensor). Revisa el permiso del titular.</td></tr>
+    <tr><td>El relevador hace clic pero la pluma no abre</td><td>Cableado COM/NO/NC, entrada correcta del controlador de la pluma, duración del pulso.</td></tr>
+    <tr><td>El control RF no abre</td><td>Antena conectada, control dado de alta con "Escuchar", pila del control, distancia.</td></tr>
+    <tr><td>Sensor siempre "Sin señal"</td><td>Firmware del ATmega actualizado, cableado IN–GND, que la entrada esté guardada en modo sensor.</td></tr>
+    <tr><td>Aviso "El ATmega no confirmó la configuración"</td><td>Firmware del ATmega anterior a las entradas configurables: actualizarlo.</td></tr>
+    <tr><td>QR o apertura remota dicen vencido</td><td>Reloj de la SBC: requiere internet para sincronizar la hora.</td></tr>
+    <tr><td>No sincroniza con la nube</td><td>Internet del sitio, página <b>Nube</b> de la web local (último error), que el panel esté vinculado.</td></tr>
+    <tr><td>La web local no abre</td><td>IP del panel (router), cable de red, que la SBC haya arrancado (LED de la SBC).</td></tr>
+    <tr><td>Llamadas no abren</td><td>Módulo activado en <b>Llamadas</b>, estado del módulo (registro y señal), teléfono dado de alta, casilla "Permitir llamada".</td></tr>
+  </table>
+  <div class="nota">Soporte remoto: si el panel tiene la VPN de soporte configurada, el equipo de AccessCore puede revisarlo y actualizarlo sin ir al sitio, siempre que tenga internet.</div>
+
+  <div class="numpag">13</div>
+</section>
+
+<section class="pagina">
+  <div class="cabecera"><div class="marca"><img src="img/AccessCore-logo-h.png" alt="AccessCore"></div><span>Manual AC-44RF</span></div>
+  <h2 >17. Mantenimiento</h2>
+  <ul>
+    <li>Revisa una vez al año: apriete de borneras, oxidación, ventilación del gabinete, estado de la antena.</li>
+    <li>Mantén la fuente de 12 V y el respaldo de batería en buen estado.</li>
+    <li>No apagues la SBC desconectando la energía si no es necesario; un corte durante una escritura puede dañar la microSD.</li>
+    <li>Ten una microSD de repuesto ya preparada: si la tarjeta falla, se cambia la SD, se vincula de nuevo y la nube devuelve titulares, tarjetas y permisos.</li>
+    <li>Las actualizaciones del software se hacen de forma remota por el equipo de AccessCore.</li>
+  </ul>
+  <h2 style="margin-top:16px">18. Hoja de instalación</h2>
+  <p>Llena una hoja por tarjeta y entrégala al administrador del sitio.</p>
+  <table>
+    <tr><th style="width:42%">Dato</th><th>Valor</th></tr>
+    <tr><td>Instalación / fraccionamiento</td><td style="height:26px"></td></tr>
+    <tr><td>Ubicación del equipo (caseta, acceso)</td><td style="height:26px"></td></tr>
+    <tr><td>Nombre del equipo (hostname)</td><td style="height:26px">ac-</td></tr>
+    <tr><td>ID del panel en la nube</td><td style="height:26px">PNL-</td></tr>
+    <tr><td>MAC de Ethernet / IP reservada</td><td style="height:26px"></td></tr>
+    <tr><td>Lector 1 / 2 / 3 / 4 (qué acceso y tipo)</td><td style="height:52px"></td></tr>
+    <tr><td>Salida S1 / S2 / S3 / S4 (equipo y tiempo)</td><td style="height:52px"></td></tr>
+    <tr><td>IN1 / IN2 (botón o sensor, salida)</td><td style="height:26px"></td></tr>
+    <tr><td>Antena RF / SIM808 (sí / no)</td><td style="height:26px"></td></tr>
+    <tr><td>Fuente y respaldo de batería</td><td style="height:26px"></td></tr>
+    <tr><td>Pruebas de aceptación completas</td><td style="height:26px">☐ Sí   Fecha:</td></tr>
+    <tr><td>Técnico instalador</td><td style="height:26px"></td></tr>
+    <tr><td>Firma de conformidad del cliente</td><td style="height:40px"></td></tr>
+  </table>
+  <div style="margin-top:28px; background:var(--ink); border-radius:6px; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+    <img src="img/AccessCore-logo-h.png" alt="AccessCore" style="height:26px">
+    <span style="color:rgba(255,255,255,.7); font-size:9.5pt">accesscore.cloud</span>
+  </div>
+  <div class="numpag">14</div>
+</section>
+
+</body>
+</html>
